@@ -34,6 +34,11 @@
       "name": "ici-game-ads",
       "source": "./plugins/ici-game-ads",
       "description": "Mobil oyunlar için Google Ads reklam öğeleri: oyunun kendi görsellerinden sinematik videolar (dikey, yatay, kare) ve yazısız reklam görselleri"
+    },
+    {
+      "name": "ici-testflight",
+      "source": "./plugins/ici-testflight",
+      "description": "Teslim edilen Flutter uygulamasını TestFlight'a çıkarır: projects'te bul/değiştir, Info.plist iPad ve şifreleme anahtarları, ASC kaydı, fastlane build/yükleme, internal test grubu ve public TestFlight linki"
     }
   ]
 }

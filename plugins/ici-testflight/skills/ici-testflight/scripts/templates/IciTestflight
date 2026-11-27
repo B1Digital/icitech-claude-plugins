@@ -1,0 +1,53 @@
+# ici-testflight tarafından üretildi; elle değiştirme, yeniden üretilir.
+# ICI TECH TEKNOLOJI ANONIM SIRKETI (Team __TEAM_ID__) hesabına TestFlight yüklemesi.
+#   fastlane ios ici_beta                      # build no = TestFlight'taki son + 1
+#   fastlane ios ici_beta build_number:7
+# Ek flutter argümanı: ICI_FLUTTER_BUILD_ARGS="--dart-define=X=Y" fastlane ios ici_beta
+
+ICI_ASC_KEY  = ENV['ICI_ASC_KEY_PATH'] || "__ASC_KEY_PATH__"
+ICI_APP_ID   = "__BUNDLE_ID__"
+ICI_FLAVOR   = "__FLAVOR__" # boş = flavor yok
+ICI_EXTRA    = ENV['ICI_FLUTTER_BUILD_ARGS'] || ""
+
+platform :ios do
+  private_lane :ici_next_build_number do |options|
+    next options[:build_number].to_i if options[:build_number]
+    begin
+      latest_testflight_build_number(api_key_path: ICI_ASC_KEY, app_identifier: ICI_APP_ID,
+                                     initial_build_number: 0) + 1
+    rescue => e
+      UI.important("TestFlight build numarası okunamadı (#{e.message}); 1 kullanılıyor")
+      1
+    end
+  end
+
+  desc "ICI TECH: build + TestFlight yüklemesi"
+  lane :ici_beta do |options|
+    n = ici_next_build_number(options)
+    UI.message("Build number: #{n}")
+    flavor_args = ICI_FLAVOR.empty? ? "" : "--flavor #{ICI_FLAVOR} -t lib/main_#{ICI_FLAVOR}.dart"
+    sh("cd .. && flutter build ios --release --no-codesign #{flavor_args} --build-number=#{n} #{ICI_EXTRA}")
+
+    get_certificates(api_key_path: ICI_ASC_KEY)
+    get_provisioning_profile(api_key_path: ICI_ASC_KEY, app_identifier: ICI_APP_ID)
+
+    build_app(
+      workspace: "ios/Runner.xcworkspace",
+      scheme: ICI_FLAVOR.empty? ? "Runner" : ICI_FLAVOR,
+      configuration: ICI_FLAVOR.empty? ? "Release" : "Release-#{ICI_FLAVOR}",
+      export_method: "app-store",
+      output_directory: "./build/ios/ipa",
+      output_name: "app.ipa",
+      buildlog_path: "./build/fastlane_logs"
+    )
+
+    upload_to_testflight(
+      api_key_path: ICI_ASC_KEY,
+      app_identifier: ICI_APP_ID,
+      ipa: "./build/ios/ipa/app.ipa",
+      skip_waiting_for_build_processing: true,
+      changelog: options[:changelog] || "Beta build #{Time.now.strftime('%Y-%m-%d %H:%M')}"
+    )
+    UI.success("ICI_TF_UPLOADED build=#{n}")
+  end
+end

@@ -9,6 +9,7 @@ icitech team'in Claude Code için yaptığı eklentiler (mod'lar).
 | [ici-internal-documents](plugins/ici-internal-documents) | icitech şablonunda Türkçe teknik doküman (PDF): kapak, İçindekiler, tablolar, akış şemaları, sade yazım |
 | [ici-store-guard](plugins/ici-store-guard) | App Store ve Google Play'e göndermeden önce ret denetimi: kod, derlenmiş paket, mağaza görselleri, simülatörde reviewer testi; tek GO / NO-GO raporu |
 | [ici-game-ads](plugins/ici-game-ads) | Mobil oyunlar için Google Ads reklam öğeleri: oyunun kendi görsellerinden sinematik videolar (dikey, yatay, kare) ve yazısız reklam görselleri |
+| [ici-testflight](plugins/ici-testflight) | Teslim edilen Flutter uygulamasını tek komutla TestFlight'a çıkarır: Info.plist iPad/şifreleme anahtarları, ASC kaydı, fastlane yükleme, internal grup ve public link |
 
 ## Kurulum
 
@@ -21,6 +22,7 @@ Claude Code oturumunda:
 /plugin install ici-internal-documents@icitech
 /plugin install ici-store-guard@icitech
 /plugin install ici-game-ads@icitech
+/plugin install ici-testflight@icitech
 ```
 
 Tek satırda da olur:
