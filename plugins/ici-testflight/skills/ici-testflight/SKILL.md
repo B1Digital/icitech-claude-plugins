@@ -147,6 +147,13 @@ Common failures:
   the player does). For an update, the default What to Test is fine unless
   the notes list changes.
 
+If the beta-review step says "Another build is in review", an older build of
+the same version is still waiting. The new build is already in the public
+group and only needs submitting once that review ends. If the older build is
+broken (e.g. it does not launch), tell the user and, with their OK, expire it
+(`PATCH v1/builds/<id>` `expired: true`, irreversible), then submit the new
+one again.
+
 Do not message anyone on Slack; the internal testers get TestFlight invites
 automatically.
 
