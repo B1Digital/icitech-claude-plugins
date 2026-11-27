@@ -78,6 +78,20 @@ From here on work only in the projects copy, never in Downloads.
 Pass `--ipad-all-orientations` only if the code clearly supports landscape
 while Info.plist says otherwise.
 
+Then **always** run `$S/run.sh uiscene.rb <flutter_root>`. iOS 27 does not
+launch an app built with the iOS 27 SDK (Xcode 27) unless it uses the UIScene
+lifecycle; such a build uploads fine but quits at once on testers' phones.
+The script adds `UIApplicationSceneManifest` to Info.plist, creates
+`SceneDelegate.swift` (`FlutterSceneDelegate`) and adds it to the Runner
+target, and moves plugin registration in `AppDelegate.swift` to
+`FlutterImplicitEngineDelegate`. If it prints a warning that AppDelegate uses
+a window, method channels or registrar, move that code as the Flutter guide
+says (https://flutter.dev/to/uiscene-migration) before building.
+
+If the Mac has a simulator for the newest iOS, a quick launch check is worth
+it before uploading a new app: `flutter run -d <sim>`. If Flutter prints
+"has not been migrated to the UIScene lifecycle", the app will not open.
+
 ## 4. Fastlane
 
 `$S/run.sh setup_fastlane.rb <flutter_root> <bundle_id> <flavor>` writes

@@ -18,6 +18,7 @@ Kullanım: uygulama klasörünü verip "bunu tf çık" demek yeterli.
    - şifreleme sorusu: `ITSAppUsesNonExemptEncryption=false`
    - iPad tam ekran ve yön ayarları: yükleme hatası çıkmaz
    - imza takımı: ICI TECH
+   - UIScene yaşam döngüsü: yoksa eklenir; iOS 27'de uygulama açılmama hatasını önler
 4. fastlane kurar (`fastlane ios ici_beta`).
 5. Uygulama App Store Connect'te yoksa `fastlane produce` ile kaydını açar. Apple ID 2FA isterse terminalde kod girilir.
 6. Build alır, TestFlight'a yükler ve işlenmesini bekler.
