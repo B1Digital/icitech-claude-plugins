@@ -1,6 +1,7 @@
 #!/bin/sh
 # sablon-kontrol.py ve yaz-siniri.sh için küçük test: her bozuk örnek 1 (ya da 2), doğru örnekler 0 döndürmeli.
 set -u
+export PYTHONDONTWRITEBYTECODE=1  # testler eklenti klasörüne __pycache__ yazmasın
 cd "$(dirname "$0")/.." || exit 1
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
