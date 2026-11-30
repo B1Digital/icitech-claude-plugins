@@ -58,6 +58,30 @@ bekle b-surum 1 "sürüm"
 sablon b-surum2 qa qa Ada sonnet ekip-orta qa "Read" "" "Model sonnet-4 olsun."
 bekle b-surum2 1 "sürüm"
 
+# Proje kipi (--proje <kök>): yalnız "Şablon: ekip/" satırı olan ajanlar denetlenir; rol Şablon satırından; yaz-siniri.sh gerekir.
+bekle_proje() { # <kök> <beklenen çıkış> <çıktıda geçmesi gereken metin>
+  cikti=$(python3 scripts/sablon-kontrol.py --proje "$T/$1" 2>&1); kod=$?
+  if [ "$kod" -ne "$2" ]; then echo "FAIL [$1]: çıkış $kod (beklenen $2): $cikti"; hata=1; return; fi
+  if [ -n "$3" ]; then
+    echo "$cikti" | grep -q -- "$3" || { echo "FAIL [$1]: çıktıda '$3' yok: $cikti"; hata=1; }
+  elif [ -n "$cikti" ]; then echo "FAIL [$1]: çıktı boş olmalı: $cikti"; hata=1; fi
+}
+proje() { # <kök> <betik: x | -x | yok>
+  sablon "$1/.claude/agents" lunera-pm lunera-pm Ece sonnet ekip-orta pm "Read, Write" "$KANCA"
+  printf -- '---\nname: kod-yazar\ndescription: ekip dışı ajan\ntools: Read\nmodel: claude-x-1\n---\nSerbest metin.\n' > "$T/$1/.claude/agents/kod-yazar.md"
+  [ "$2" = yok ] && return
+  mkdir -p "$T/$1/.claude/ekip"; cp sablonlar/yaz-siniri.sh "$T/$1/.claude/ekip/"; chmod "$2" "$T/$1/.claude/ekip/yaz-siniri.sh"
+}
+proje p-dogru +x
+bekle_proje p-dogru 0 ""
+proje p-betikyok yok
+bekle_proje p-betikyok 1 "yaz-siniri.sh"
+proje p-calismaz -x
+bekle_proje p-calismaz 1 "yaz-siniri.sh"
+sablon p-yanlis/.claude/agents lunera-pm lunera-pm Kaan sonnet ekip-orta pm "Read" ""
+mkdir -p "$T/p-yanlis/.claude/ekip"; cp sablonlar/yaz-siniri.sh "$T/p-yanlis/.claude/ekip/"; chmod +x "$T/p-yanlis/.claude/ekip/yaz-siniri.sh"
+bekle_proje p-yanlis 1 "Ece"
+
 # yaz-siniri.sh
 Y=sablonlar/yaz-siniri.sh
 yaz() { # <yol> <beklenen>
@@ -71,6 +95,24 @@ yaz /tmp/x/.claude/ekip/raporlar/a 2
 yaz .claude/ekip/raporlar/../../a.go 2
 yaz /p/proje/.claude/ekip/raporlar/../../../etc/a 2
 yaz "" 2
+
+# ekip-kur.py: anahtar çıktıda görünmez, ayar dosyası 600, sayım yalnız sayı
+K=skills/ekip-kur/ekip-kur.py
+H="$T/home"; C="$H/Library/Application Support/com.cpa.gui/cpa-core"; mkdir -p "$C"
+printf 'server:\n  host: 127.0.0.1\n  port: 1\naccess:\n  api-keys:\n    - "test-anahtar-123"\n' > "$C/config.yaml"
+cikti=$(HOME="$H" python3 "$K" kesif 2>&1) || { echo "FAIL ekip-kur kesif: $cikti"; hata=1; }
+echo "$cikti" | grep -q '"kaynak": "cpa"' || { echo "FAIL ekip-kur kesif: cpa bulunamadı: $cikti"; hata=1; }
+cikti=$(HOME="$H" python3 "$K" yaz --seviyeler '{"ekip-metin":"m1","ekip-ust":""}' --proxy cpa 2>&1) || { echo "FAIL ekip-kur yaz: $cikti"; hata=1; }
+echo "$cikti" | grep -q 'test-anahtar-123' && { echo "FAIL ekip-kur: anahtar çıktıda görünüyor"; hata=1; }
+A="$H/.claude/ekip/ayarlar.json"
+[ "$(stat -f %Lp "$A" 2>/dev/null || stat -c %a "$A")" = 600 ] || { echo "FAIL ekip-kur: ayar dosyası 600 değil"; hata=1; }
+python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j=={"proxy":{"url":"http://127.0.0.1:1","key":"test-anahtar-123"},"seviyeler":{"ekip-metin":"m1"}}, j' "$A" || { echo "FAIL ekip-kur: ayar içeriği"; hata=1; }
+HOME="$H" python3 "$K" yaz --seviyeler '{"ekip-x":"m"}' >/dev/null 2>&1 && { echo "FAIL ekip-kur: bilinmeyen seviye kabul edildi"; hata=1; }
+J="$H/.claude/projects/-p-proje-x"; mkdir -p "$J"
+printf '{"input":{"subagent_type":"lunera-pm","prompt":"gizli"}}\n{"input":{"subagent_type":"lunera-pm"}}\n{"input":{"subagent_type":"qa"}}\n' > "$J/a.jsonl"
+cikti=$(HOME="$H" python3 "$K" sayim /p/proje.x)
+echo "$cikti" | grep -q '"lunera-pm": 2' && echo "$cikti" | grep -q '"qa": 1' || { echo "FAIL ekip-kur sayim: $cikti"; hata=1; }
+echo "$cikti" | grep -q gizli && { echo "FAIL ekip-kur sayim: içerik basıldı"; hata=1; }
 
 [ "$hata" -eq 0 ] && echo "PASS: sablon-kontrol"
 exit "$hata"

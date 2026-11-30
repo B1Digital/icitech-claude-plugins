@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """ekip rol şablonlarını (ajan dosyalarını) denetler.
 
-Kullanım: python3 sablon-kontrol.py <klasör>
+Kullanım: python3 sablon-kontrol.py <klasör>          (eklentinin kendi şablonları)
+          python3 sablon-kontrol.py --proje <kök>    (projedeki .claude/agents)
+Proje kipinde yalnız "Şablon: ekip/" satırı olan ajanlar denetlenir; rol bu satırdan okunur
+(dosya adı farklı olabilir, ör. lunera-pm) ve .claude/ekip/yaz-siniri.sh çalıştırılabilir olmalıdır.
 Her .md dosyası için hataları basar; hata varsa çıkış 1, yoksa çıktı boş ve çıkış 0.
 Yalnız standart kütüphane (YAML kütüphanesi gerekmez).
 """
@@ -55,7 +58,7 @@ def ayir(metin):
     return alanlar, ham, "\n".join(satirlar[son + 1:])
 
 
-def denetle(yol):
+def denetle(yol, proje=False):
     hatalar = []
     dosya = os.path.basename(yol)
     rol = dosya[:-3]
@@ -74,7 +77,9 @@ def denetle(yol):
 
     name = alanlar.get("name") or rol
     sablon = re.search(r"^Şablon: ekip/([a-z-]+)@\d+\.\d+\.\d+\s*$", govde, re.MULTILINE)
-    if sablon and sablon.group(1) != name:
+    if proje and sablon:
+        name = sablon.group(1)  # projede ad farklı olabilir (lunera-pm); rol Şablon satırından
+    elif sablon and sablon.group(1) != name:
         hatalar.append(f"Şablon satırındaki rol '{sablon.group(1)}', name '{name}' ile aynı değil")
     ad = ADLAR.get(name)
     aciklama = alanlar.get("description", "")
@@ -123,17 +128,31 @@ def denetle(yol):
 
 
 def main():
-    if len(sys.argv) != 2 or not os.path.isdir(sys.argv[1]):
-        print("kullanım: sablon-kontrol.py <klasör>", file=sys.stderr)
+    args = sys.argv[1:]
+    proje = args[:1] == ["--proje"]
+    if proje:
+        args = args[1:]
+    if len(args) != 1 or not os.path.isdir(args[0]):
+        print("kullanım: sablon-kontrol.py <klasör> | --proje <kök>", file=sys.stderr)
         return 2
-    klasor = sys.argv[1]
-    hata_var = False
-    for dosya in sorted(os.listdir(klasor)):
+    klasor = os.path.join(args[0], ".claude", "agents") if proje else args[0]
+    hata_var, ekip_var = False, False
+    for dosya in sorted(os.listdir(klasor)) if os.path.isdir(klasor) else []:
         if not dosya.endswith(".md"):
             continue
-        for h in denetle(os.path.join(klasor, dosya)):
+        yol = os.path.join(klasor, dosya)
+        if proje:
+            with open(yol, encoding="utf-8") as f:
+                if "Şablon: ekip/" not in f.read():
+                    continue  # ekip dışı ajan
+            ekip_var = True
+        for h in denetle(yol, proje):
             print(f"{dosya}: {h}")
             hata_var = True
+    betik = os.path.join(args[0], ".claude", "ekip", "yaz-siniri.sh")
+    if ekip_var and not (os.path.isfile(betik) and os.access(betik, os.X_OK)):
+        print(".claude/ekip/yaz-siniri.sh yok ya da çalıştırılabilir değil (chmod +x)")
+        hata_var = True
     return 1 if hata_var else 0
 
 
