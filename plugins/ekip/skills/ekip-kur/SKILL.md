@@ -12,7 +12,7 @@ Bu komut iki iş yapar: projeye rol ajanlarını kurar ve kişinin model ayarın
 - Hiçbir dosyayı göstermeden ve onay almadan yazma. Var olan dosya farklıysa farkı göster, dosya başına sor.
 - Proxy anahtarını asla ekrana yazma, okuma, `cat` etme. Anahtar yalnız aşağıdaki betikten geçer; betik onu maskeler (`…ab`).
 - Commit, push yok. Kendiliğinden hiçbir şey kurma (eklenti, skill, model).
-- `E` = eklenti kökü: `${CLAUDE_PLUGIN_ROOT}` (boşsa bu dosyanın iki üst klasörü). Yardımcı betik: `python3 "$E/skills/ekip-kur/ekip-kur.py"`.
+- `E` = eklenti kökü: `${CLAUDE_PLUGIN_ROOT}`; boşsa skill'in temel klasörünün (Base directory) iki üstü (`<skill klasörü>/../..`). Yardımcı betik: `python3 "$E/skills/ekip-kur/ekip-kur.py"`.
 
 ## 1. Superpowers var mı?
 
@@ -47,7 +47,7 @@ Sinyal → rol (rol kataloğu: pm=Ece, cto=Kaan, guvenlik=Bora, pentest=Toprak, 
 
 Sinyal yoksa rolü önerme. Her önerilen rol için **tek satır gerekçe** yaz (bulduğun dosyayla: "`go.mod` + `net/http` → Kaan, Ada"). Sonra çoklu seçimle sor. `yerel` yalnız 3. adımda yerel sunucu bulunursa ya da kişi "kuracağım" derse önerilir; yoksa "bu makinede yerel model yok, Ocak önerilmez" de.
 
-**Var olan ajanlar:** `.claude/agents/*.md` içinde bir katalog rolüne karşılık geleni bul: önce gövdedeki `Şablon: ekip/<rol>@` satırı, yoksa ad ya da açıklamadaki rol sözcüğü (`lunera-pm` → `pm`, `lunera-security` → `guvenlik`, `lunera-finance` → `finans`, `lunera-yerel` → `yerel` …). Eşleşmeyi listede göster ("`lunera-pm.md` → pm (Ece), adı korunur"). Eşleşmeyen ajanlara dokunma.
+**Var olan ajanlar:** `.claude/agents/*.md` içinde bir katalog rolüne karşılık geleni bu sırayla bul: (1) gövdedeki `Şablon: ekip/<rol>@` satırı; (2) dosya adında ya da `name:` değerinde rol kısa adı ya da İngilizce karşılığı (`lunera-pm` → `pm`, `lunera-security` → `guvenlik`, `lunera-finance` → `finans`, `lunera-yerel` → `yerel` …); (3) en son açıklamadaki rol sözcükleri. Her rol en çok bir ajana eşlenir; iki aday varsa kullanıcıya sor. Eşleşmeyi listede göster ("`lunera-pm.md` → pm (Ece), adı korunur"). Eşleşmeyen ajanlara dokunma.
 
 ## 3. Modeller (kişinin ayarı, repoya girmez)
 
@@ -65,7 +65,7 @@ Sinyal yoksa rolü önerme. Her önerilen rol için **tek satır gerekçe** yaz 
 - **Yerel bağlam:** seçilen yerel modelin `baglam.yuklu` değeri 32768'den küçükse uyar ("yüklü bağlam X; LM Studio'da en az 32K ile yükleyin"). `baglam` "doğrulanamadı" ya da `yuklu` boşsa "bağlam doğrulanamadı, yüklerken en az 32K seçin" de.
 - **Yeniden çalıştırmada:** mevcut eşlemedeki her modelin listede olup olmadığına bak. Yoksa "`<model>` artık listede yok" de; aynı ailede daha yeni sürüm varsa öner.
 
-Öneriyi tablo olarak göster (seviye → model / "Claude"), kullanıcı onaylasın ya da değiştirsin. Sonra önce kuru çalıştır, çıktıyı göster, onay al, sonra yaz:
+Öneriyi tablo olarak göster (seviye → model / "Claude"), kullanıcı onaylasın ya da değiştirsin. `--seviyeler` eşlemenin **tamamıdır** (eskisinin yerine geçer): değişmeyen seviyeleri de geçir; boş ya da eksik seviye = Claude. `--proxy`: mevcut dosyadaki proxy'yi korumak için `ayar`, kullanıcı bulunan EasyCLIProxyAPI ayarına "evet" dediyse `cpa`, proxy'siz `yok`. Ayar dosyası bozuksa betik yazmayı reddeder; kullanıcıya düzeltmesini ya da silmesini söyle. Önce kuru çalıştır, çıktıyı göster, onay al, sonra yaz:
 
 ```
 python3 "$E/skills/ekip-kur/ekip-kur.py" yaz --seviyeler '{"ekip-metin":"…","ekip-ceviri":"…","ekip-hafif":"…","ekip-yerel":"…"}' --proxy ayar|cpa|yok --yerel-url <url|yok> --kuru
@@ -83,7 +83,7 @@ Hedef listesi (göreli yollar, proje kökünden):
 4. `.claude/ekip.md`: `$E/sablonlar/ekip.md` iskeleti, 2. adımda öğrendiklerinle doldurulmuş (ekip tablosunda seçilen roller, gerekçe, ne zaman). Bilmediğin alanı `<…>` bırak, uydurma. Var olan projeye özel kuralları (`CLAUDE.md`'deki ajan kuralları, eski ajanlardaki projeye özel metin) "Projeye özel kurallar"a taşı ve bunu söyle.
 5. Proje `CLAUDE.md`'sine (yoksa oluşturmayı sor) tek satır: `Ekip düzeni: .claude/ekip.md`. Satır zaten varsa ekleme.
 
-Yazmadan önce: listeyi "yeni / değişecek / aynı" diye göster. Değişecek her dosya için `diff -u <var olan> <yeni>` göster ve dosya başına sor (evet / hayır / hepsine evet). Yeni dosyaları toplu onayla yaz. Onaylanmayanı atla.
+Yazmadan önce: listeyi "yeni / değişecek / aynı" diye göster. Değişecek her dosya için `diff -u <var olan> <yeni>` göster ve dosya başına sor (evet / hayır). Elle yazılmış ya da eşleşmiş ajanlarda (ör. `lunera-*`) "hepsine evet" seçeneği verme; her biri ayrı onay. Yeni dosyaları toplu onayla yaz. Onaylanmayanı atla.
 
 Yazdıktan sonra çalıştır ve sonucu göster: `python3 "$E/scripts/sablon-kontrol.py" --proje .` (çıkış 0 olmalı; değilse hatayı kullanıcıya söyle, düzeltmeyi öner).
 
@@ -92,7 +92,7 @@ Yazdıktan sonra çalıştır ve sonucu göster: `python3 "$E/scripts/sablon-kon
 Her maddeyi ayrı sor; kendiliğinden hiçbir şey yapma.
 
 - **Mevcut durum:** `.claude/ekip.md` ekip tablosu + ajan dosyaları + kişinin eşlemesi (`kesif` çıktısı) tek tabloda.
-- **Kullanım:** `python3 "$E/skills/ekip-kur/ekip-kur.py" sayim .` — son 30 günde her ajan türünün kaç kez çağrıldığı (yalnız sayı; oturum içeriğini okuma). Ekipte olup sıfır çağrılan rol → "çıkarma adayı".
+- **Kullanım:** `python3 "$E/skills/ekip-kur/ekip-kur.py" sayim .` — son 30 günde her ajan türünün kaç kez çağrıldığı (yalnız sayı; oturum içeriğini okuma). Alt ajanların kendi açtığı ajanlar ayrı dosyada tutuluyorsa sayılmaz; sayı yaklaşık, yalnız öneri içindir. Ekipte olup sıfır çağrılan rol → "çıkarma adayı".
 - **İşe alım adayı:** sayımda sık geçen ama karşılığı ekipte olmayan iş türleri (ör. `general-purpose` ile tekrar tekrar çeviri yapılıyorsa → Cem) ve 2. adımdaki sinyal tablosunda yeni çıkan sinyaller.
 - **Şablon sürümü:** projedeki her ajanın `Şablon: ekip/<rol>@<sürüm>` satırı eklentininkinden eskiyse farkı göster, güncellemeyi sor (4. adımdaki gibi; ad korunur).
 - **Modeller:** 3. adımdaki "listede yok / yeni sürüm var" kontrolü.

@@ -3,7 +3,9 @@
 
   ekip-kur.py kesif                 ayarları, EasyCLIProxyAPI ayarını, proxy ve yerel model listesini JSON basar
   ekip-kur.py yaz --seviyeler JSON [--proxy ayar|cpa|yok] [--yerel-url URL|yok] [--kuru]
-                                    ~/.claude/ekip/ayarlar.json yazar (izin 600); --kuru yalnız gösterir
+                                    ~/.claude/ekip/ayarlar.json yazar (izin 600); --kuru yalnız gösterir.
+                                    --seviyeler eşlemenin TAMAMIdır (eskisinin yerine geçer). --proxy ayar (varsayılan)
+                                    yalnız mevcut dosyadaki proxy'yi korur; cpa ayarı yalnız --proxy cpa ile alınır.
   ekip-kur.py sayim <proje-kök> [gün]   son N günün oturum kayıtlarında subagent_type sayısı (içerik basılmaz)
 
 Yalnız standart kütüphane. HOME ortam değişkenine göre çalışır (testte sahte HOME verilir).
@@ -13,6 +15,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -88,11 +91,32 @@ def getir(url, key=None):
         return json.load(r)
 
 
+def ayar_proxy(ayar):
+    p = (ayar or {}).get("proxy")
+    return p if isinstance(p, dict) and p.get("url") and p.get("key") else None
+
+
 def proxy_kaynagi(ayar):
-    if ayar and isinstance(ayar.get("proxy"), dict) and ayar["proxy"].get("url") and ayar["proxy"].get("key"):
-        return "ayar", ayar["proxy"]
+    """Yalnız keşif için: ayar dosyasında proxy yoksa cpa ayarı aday olarak gösterilir (yazmaz)."""
+    if ayar_proxy(ayar):
+        return "ayar", ayar_proxy(ayar)
     cpa = cpa_oku()
     return ("cpa", cpa) if cpa else ("yok", None)
+
+
+def uygun(mid):
+    """Önerilecek model mi: Claude kişinin kendi Claude Code'undan gider (proxy'den asla); görsel/embedding modeli sohbet yapmaz."""
+    k = (mid or "").lower()
+    return bool(k) and not k.startswith("claude") and "image" not in k and "embed" not in k
+
+
+def grupla(data):
+    gruplar = {}
+    for m in data:
+        sahip = m.get("owned_by") or "bilinmiyor"
+        if sahip.lower() != "anthropic" and uygun(m.get("id")):
+            gruplar.setdefault(sahip, []).append(m.get("id"))
+    return gruplar
 
 
 def kesif():
@@ -106,18 +130,14 @@ def kesif():
     if proxy:
         sonuc["proxy"].update(url=proxy["url"], anahtar=maskele(proxy["key"]))
         try:
-            gruplar = {}
-            for m in getir(proxy["url"].rstrip("/") + "/v1/models", proxy["key"]).get("data", []):
-                sahip = m.get("owned_by") or "bilinmiyor"
-                if sahip.lower() != "anthropic":  # Claude modelleri önerilmez (Claude yedeği zaten var)
-                    gruplar.setdefault(sahip, []).append(m.get("id"))
+            gruplar = grupla(getir(proxy["url"].rstrip("/") + "/v1/models", proxy["key"]).get("data", []))
             sonuc["proxy"].update(durum="açık", modeller=gruplar)
         except Exception as e:
             sonuc["proxy"].update(durum=f"ulaşılamadı ({type(e).__name__})")
     yurl = ((ayar or {}).get("yerel") or {}).get("url") or YEREL_VARSAYILAN
     sonuc["yerel"] = {"url": yurl}
     try:
-        ids = [m.get("id") for m in getir(yurl.rstrip("/") + "/v1/models").get("data", [])]
+        ids = [m.get("id") for m in getir(yurl.rstrip("/") + "/v1/models").get("data", []) if uygun(m.get("id"))]
         baglam = {}
         try:  # LM Studio'ya özel uç; başka sunucuda yoksa bağlam doğrulanamaz
             for m in getir(yurl.rstrip("/") + "/api/v0/models").get("data", []):
@@ -141,28 +161,40 @@ def yaz(args):
     if not isinstance(seviyeler, dict) or any(k not in SEVIYELER or not isinstance(v, str) for k, v in seviyeler.items()):
         print(f"--seviyeler yalnız şu anahtarları alır: {', '.join(SEVIYELER)}", file=sys.stderr)
         return 2
-    eski = ayar_oku() or {}
+    eski = ayar_oku()
+    if eski is None and os.path.exists(ayar_yolu()):
+        print(f"{ayar_yolu()} bozuk (geçerli JSON değil); üzerine yazmıyorum. Dosyayı düzeltin ya da silin.", file=sys.stderr)
+        return 1
+    eski = eski or {}
     yeni = {k: v for k, v in eski.items() if k not in ("proxy", "yerel", "seviyeler")}
     secim = deger("--proxy") or "ayar"
-    kaynak, proxy = proxy_kaynagi(eski) if secim == "ayar" else (("cpa", cpa_oku()) if secim == "cpa" else ("yok", None))
-    if secim != "yok" and not proxy:
-        print(f"proxy kaynağı '{secim}' bulunamadı", file=sys.stderr)
+    if secim not in ("ayar", "cpa", "yok"):
+        print("--proxy yalnız ayar, cpa ya da yok olabilir", file=sys.stderr)
+        return 2
+    # cpa ayarı yalnız açıkça --proxy cpa ile (kullanıcı onayından sonra) kullanılır; "ayar" yalnız mevcut dosyaya bakar.
+    proxy = ayar_proxy(eski) if secim == "ayar" else (cpa_oku() if secim == "cpa" else None)
+    if secim == "cpa" and not proxy:
+        print("EasyCLIProxyAPI ayarı bulunamadı", file=sys.stderr)
         return 2
     if proxy:
         yeni["proxy"] = {"url": proxy["url"], "key": proxy["key"]}
     yurl = deger("--yerel-url") or (eski.get("yerel") or {}).get("url")
     if yurl and yurl != "yok":
         yeni["yerel"] = {"url": yurl}
-    yeni["seviyeler"] = {k: v for k, v in seviyeler.items() if v}  # boş = Claude yedeği
+    yeni["seviyeler"] = {k: v for k, v in seviyeler.items() if v}  # tam eşleme yerine geçer; boş/eksik = Claude yedeği
     gorunen = json.loads(json.dumps(yeni))
     if "proxy" in gorunen:
         gorunen["proxy"]["key"] = maskele(gorunen["proxy"]["key"])
     if "--kuru" not in args:
         os.makedirs(os.path.dirname(ayar_yolu()), mode=0o700, exist_ok=True)
-        fd = os.open(ayar_yolu(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(yeni, f, ensure_ascii=False, indent=2)
-        os.chmod(ayar_yolu(), 0o600)  # dosya önceden varsa izni de düzelt
+        fd, gecici = tempfile.mkstemp(dir=os.path.dirname(ayar_yolu()), prefix=".ayarlar-")  # mkstemp: izin 600
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(yeni, f, ensure_ascii=False, indent=2)
+            os.replace(gecici, ayar_yolu())
+        except BaseException:
+            os.unlink(gecici)
+            raise
     print(json.dumps({"yazildi": "--kuru" not in args, "dosya": ayar_yolu(), "icerik": gorunen}, ensure_ascii=False, indent=2))
     return 0
 

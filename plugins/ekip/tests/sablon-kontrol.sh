@@ -108,6 +108,18 @@ A="$H/.claude/ekip/ayarlar.json"
 [ "$(stat -f %Lp "$A" 2>/dev/null || stat -c %a "$A")" = 600 ] || { echo "FAIL ekip-kur: ayar dosyası 600 değil"; hata=1; }
 python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j=={"proxy":{"url":"http://127.0.0.1:1","key":"test-anahtar-123"},"seviyeler":{"ekip-metin":"m1"}}, j' "$A" || { echo "FAIL ekip-kur: ayar içeriği"; hata=1; }
 HOME="$H" python3 "$K" yaz --seviyeler '{"ekip-x":"m"}' >/dev/null 2>&1 && { echo "FAIL ekip-kur: bilinmeyen seviye kabul edildi"; hata=1; }
+# I1: ayar dosyası yokken cpa sessizce alınmaz
+H2="$T/home2"; mkdir -p "$H2/Library/Application Support/com.cpa.gui"; cp -R "$H/Library/Application Support/com.cpa.gui/cpa-core" "$H2/Library/Application Support/com.cpa.gui/"
+HOME="$H2" python3 "$K" yaz --seviyeler '{}' >/dev/null 2>&1 || { echo "FAIL ekip-kur: --proxy'siz yaz hata verdi"; hata=1; }
+python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert "proxy" not in j, j' "$H2/.claude/ekip/ayarlar.json" || { echo "FAIL ekip-kur: cpa sessizce yazıldı"; hata=1; }
+# bozuk ayar dosyasının üzerine yazılmaz
+echo '{bozuk' > "$H2/.claude/ekip/ayarlar.json"
+HOME="$H2" python3 "$K" yaz --seviyeler '{}' >/dev/null 2>&1 && { echo "FAIL ekip-kur: bozuk dosyanın üzerine yazdı"; hata=1; }
+grep -q '{bozuk' "$H2/.claude/ekip/ayarlar.json" || { echo "FAIL ekip-kur: bozuk dosya değişti"; hata=1; }
+# I2: claude*, image, embed ve anthropic modelleri önerilmez
+python3 -c 'import importlib.util as u,sys; s=u.spec_from_file_location("k",sys.argv[1]); m=u.module_from_spec(s); s.loader.exec_module(m)
+g=m.grupla([{"id":"claude-x","owned_by":"openai"},{"id":"a-image-1","owned_by":"google"},{"id":"text-embed-3","owned_by":"openai"},{"id":"z","owned_by":"anthropic"},{"id":"glm-x","owned_by":"zai"},{"id":"gpt-x","owned_by":"openai"}])
+assert g=={"zai":["glm-x"],"openai":["gpt-x"]}, g' "$K" || { echo "FAIL ekip-kur: model süzgeci"; hata=1; }
 J="$H/.claude/projects/-p-proje-x"; mkdir -p "$J"
 printf '{"input":{"subagent_type":"lunera-pm","prompt":"gizli"}}\n{"input":{"subagent_type":"lunera-pm"}}\n{"input":{"subagent_type":"qa"}}\n' > "$J/a.jsonl"
 cikti=$(HOME="$H" python3 "$K" sayim /p/proje.x)
