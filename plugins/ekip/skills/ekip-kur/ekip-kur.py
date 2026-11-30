@@ -17,6 +17,7 @@ import re
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 SEVIYELER = ("ekip-ust", "ekip-orta", "ekip-metin", "ekip-ceviri", "ekip-hafif", "ekip-yerel")
@@ -104,10 +105,24 @@ def proxy_kaynagi(ayar):
     return ("cpa", cpa) if cpa else ("yok", None)
 
 
+def claude_mu(mid):
+    """Tek kural (yonlendir.ts ve ajanlar paneliyle aynı): adında claude geçen ya da Claude takma adı olan model Claude'dur."""
+    k = (mid or "").lower()
+    return "claude" in k or k in ("opus", "sonnet", "haiku")
+
+
+def bu_makine(url):
+    """Yerel model adresi bu makinede mi (kişisel veri dışarı çıkmasın)."""
+    try:
+        return urllib.parse.urlsplit(url).hostname in ("127.0.0.1", "localhost", "::1")
+    except ValueError:
+        return False
+
+
 def uygun(mid):
     """Önerilecek model mi: Claude kişinin kendi Claude Code'undan gider (proxy'den asla); görsel/embedding modeli sohbet yapmaz."""
     k = (mid or "").lower()
-    return bool(k) and not k.startswith("claude") and "image" not in k and "embed" not in k
+    return bool(k) and not claude_mu(k) and "image" not in k and "embed" not in k
 
 
 def grupla(data):
@@ -180,8 +195,14 @@ def yaz(args):
         yeni["proxy"] = {"url": proxy["url"], "key": proxy["key"]}
     yurl = deger("--yerel-url") or (eski.get("yerel") or {}).get("url")
     if yurl and yurl != "yok":
+        if not bu_makine(yurl):
+            print(f"Yerel model adresi bu makine olmalı (127.0.0.1, localhost ya da [::1]); '{yurl}' değil. Kişisel veri makineden çıkmasın diye yazmıyorum.", file=sys.stderr)
+            return 2
         yeni["yerel"] = {"url": yurl}
-    yeni["seviyeler"] = {k: v for k, v in seviyeler.items() if v}  # tam eşleme yerine geçer; boş/eksik = Claude yedeği
+    for k, v in seviyeler.items():
+        if v and claude_mu(v):
+            print(f"uyarı: {k} için '{v}' bir Claude modeli; Claude zaten yedektir, bu seviye boş bırakıldı.", file=sys.stderr)
+    yeni["seviyeler"] = {k: v for k, v in seviyeler.items() if v and not claude_mu(v)}  # tam eşleme yerine geçer; boş/eksik = Claude yedeği
     gorunen = json.loads(json.dumps(yeni))
     if "proxy" in gorunen:
         gorunen["proxy"]["key"] = maskele(gorunen["proxy"]["key"])

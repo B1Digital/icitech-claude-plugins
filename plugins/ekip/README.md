@@ -28,7 +28,7 @@ Sonra ekip:
 Hiçbiri şart değil. Hiçbirini kurmazsan bütün roller Claude ile çalışır.
 
 - **Proxy** (ör. EasyCLIProxyAPI): Claude dışındaki modelleri (GPT, GLM, Gemini) tek adresten verir. `/ekip-kur` çalışan proxy'yi kendisi bulur.
-- **Yerel model** (ör. LM Studio): Ocak için. Kişisel veri makineden çıkmaz. Modeli **en az 32K bağlamla** yükle. Sunucu Anthropic biçimini (`/v1/messages`) konuşmalı.
+- **Yerel model** (ör. LM Studio): Ocak için. Kişisel veri makineden çıkmaz. Modeli **en az 32K bağlamla** yükle. Sunucu Anthropic biçimini (`/v1/messages`) konuşmalı ve bu makinede olmalı (`127.0.0.1` ya da `localhost`); başka adres reddedilir.
 
 ## /ekip-kur
 
@@ -67,7 +67,7 @@ Hepsi kod yazmaz, commit atmaz. Bulguları kodlayan ajan düzeltir. Projeye hang
 
 ## Seviyeler
 
-Her rol bir seviyeye bağlıdır. Seviye boşsa ya da model kapalıysa Claude yedeği çalışır.
+Her rol bir seviyeye bağlıdır. Seviye boşsa ya da model kapalıysa Claude yedeği çalışır (Ocak hariç).
 
 | Seviye | Ne için | Claude yedeği | Roller |
 |---|---|---|---|
@@ -76,7 +76,7 @@ Her rol bir seviyeye bağlıdır. Seviye boşsa ya da model kapalıysa Claude ye
 | `ekip-metin` | Metin ağırlıklı işler | sonnet | Ela, Umut, Ilgaz, Defne, Yeşim |
 | `ekip-ceviri` | Çeviri | sonnet | Cem |
 | `ekip-hafif` | Hızlı ve ucuz mekanik işler | haiku | (şimdilik rol yok) |
-| `ekip-yerel` | Yalnız yerel model | haiku | Ocak |
+| `ekip-yerel` | Yalnız yerel model | yok (reddedilir) | Ocak |
 
 ## Ocak uyarısı
 
@@ -103,5 +103,7 @@ Dosya kişiseldir, **repoya girmez**. Dosya 600 izniyle yazılır; anahtar ekran
 - `.claude/agents/`
 - `.claude/ekip.md`
 - `.claude/ekip/yaz-siniri.sh` (rol ajanlarının yazma kancası buna bağlı; eklentisi olmayan arkadaşında da çalışır)
+- `.claude/ekip/raporlar/.gitkeep` (raporlar klasörü boş da olsa repoda dursun)
+- `CLAUDE.md` (eklenen `Ekip düzeni: .claude/ekip.md` satırı)
 
 Commit'i `/ekip-kur` atmaz, sen atarsın.

@@ -169,3 +169,11 @@ test('(d) başka seviyenin kararı varken eşlenen kota modeli dolarla sayılmaz
   expect((await ui.find({ type: 'Text', text: /↑1\.0k ↓300/ }))?.text.split('│ ')[1]).toBe('↑1.0k ↓300 · 1 istek')
   await ui.unmount()
 })
+
+test('(e) eşleme Claude takma adıysa (opus) dolarla sayılır', async ($, on) => {
+  ekipOrtami(on, { ayar: JSON.stringify({ seviyeler: { 'ekip-ust': 'opus' } }) })
+  const ui = await kart($)
+  expect(await var_(ui, /ekip-ust → opus \(eşleme\)/)).toBe('var')
+  expect((await ui.find({ type: 'Text', text: /↑1\.0k ↓300/ }))?.text.includes('$')).toBe(true)
+  await ui.unmount()
+})

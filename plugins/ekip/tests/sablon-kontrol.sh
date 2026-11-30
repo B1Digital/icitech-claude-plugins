@@ -121,6 +121,20 @@ grep -q '{bozuk' "$H2/.claude/ekip/ayarlar.json" || { echo "FAIL ekip-kur: bozuk
 python3 -c 'import importlib.util as u,sys; s=u.spec_from_file_location("k",sys.argv[1]); m=u.module_from_spec(s); s.loader.exec_module(m)
 g=m.grupla([{"id":"claude-x","owned_by":"openai"},{"id":"a-image-1","owned_by":"google"},{"id":"text-embed-3","owned_by":"openai"},{"id":"z","owned_by":"anthropic"},{"id":"glm-x","owned_by":"zai"},{"id":"gpt-x","owned_by":"openai"}])
 assert g=={"zai":["glm-x"],"openai":["gpt-x"]}, g' "$K" || { echo "FAIL ekip-kur: model süzgeci"; hata=1; }
+# Yerel adres yalnız bu makine olabilir (kişisel veri dışarı çıkmasın)
+H3="$T/home3"
+cikti=$(HOME="$H3" python3 "$K" yaz --seviyeler '{}' --yerel-url http://10.0.0.5:1234 2>&1) && { echo "FAIL ekip-kur: uzak yerel adres kabul edildi"; hata=1; }
+echo "$cikti" | grep -q "bu makine" || { echo "FAIL ekip-kur: uzak yerel adres hatası anlaşılır değil: $cikti"; hata=1; }
+[ -e "$H3/.claude/ekip/ayarlar.json" ] && { echo "FAIL ekip-kur: uzak yerel adresle dosya yazıldı"; hata=1; }
+for u in http://localhost:1234/ http://127.0.0.1:1234 'http://[::1]:1234'; do
+  HOME="$H3" python3 "$K" yaz --seviyeler '{}' --yerel-url "$u" >/dev/null 2>&1 || { echo "FAIL ekip-kur: yerel adres reddedildi: $u"; hata=1; }
+done
+# Claude modeli eşlenmez: uyarılır, seviye boş kalır (tek kural: claude geçen ya da opus/sonnet/haiku)
+cikti=$(HOME="$H3" python3 "$K" yaz --seviyeler '{"ekip-metin":"sonnet","ekip-ust":"Claude-Opus-x","ekip-orta":"glm-x"}' 2>&1) || { echo "FAIL ekip-kur: claude eşlemesi hata verdi: $cikti"; hata=1; }
+echo "$cikti" | grep -q "uyarı: ekip-metin" || { echo "FAIL ekip-kur: claude eşlemesi uyarılmadı: $cikti"; hata=1; }
+python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["seviyeler"]=={"ekip-orta":"glm-x"}, j' "$H3/.claude/ekip/ayarlar.json" || { echo "FAIL ekip-kur: claude eşlemesi silinmedi"; hata=1; }
+python3 -c 'import importlib.util as u,sys; s=u.spec_from_file_location("k",sys.argv[1]); m=u.module_from_spec(s); s.loader.exec_module(m)
+assert [m.uygun(x) for x in ("opus","Sonnet","eu.Claude-x","glm-x","haiku-like")]==[False,False,False,True,True]' "$K" || { echo "FAIL ekip-kur: uygun() Claude kuralı"; hata=1; }
 J="$H/.claude/projects/-p-proje-x"; mkdir -p "$J"
 printf '{"input":{"subagent_type":"lunera-pm","prompt":"gizli"}}\n{"input":{"subagent_type":"lunera-pm"}}\n{"input":{"subagent_type":"qa"}}\n' > "$J/a.jsonl"
 cikti=$(HOME="$H" python3 "$K" sayim /p/proje.x)

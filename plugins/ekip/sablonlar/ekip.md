@@ -49,6 +49,6 @@ Rolü adıyla çağırın: "Bora'ya sor" → `guvenlik` ajanı. Raporlar `.claud
 
 ## Uygulayıcı için not
 
-- commit yalnız istenirse; uygulayıcı ve rol ajanları commit/push yapmaz, ana oturum yapar.
+- Uygulayıcı ve rol ajanları commit atmaz. Ana oturum her görevin sonunda, incelemeden önce o görevi commit'ler; plan onayı commit izni sayılır. Push, deploy, yayın yalnız açıkça istenirse.
 - `pkill` / `killall` yok.
 - Canlı sisteme (veritabanı, `.env`, bulut, ödeme sağlayıcısı, mesajlaşma API'si) yazma yok.

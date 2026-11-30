@@ -95,7 +95,7 @@ Kullanıcı ayrıca takvimli gözden geçirmeyi istemedi: "karmaşık olmasın, 
 | `ekip-metin` | UX, pazarlama, satış, destek yorumu | `sonnet` | gpt-6.2-astra / glm-5.4 |
 | `ekip-ceviri` | çeviri | `sonnet` | gemini-4-hydrogen-xhigh |
 | `ekip-hafif` | keşif, QA gezintisi, özet | `haiku` | gemini-3.8-flash-high |
-| `ekip-yerel` | kişisel veri, log/JSON kontrolü | `haiku` (yalnız eklentisi olmayan kişide; eklentisi olanda yedek yok, durur) | LM Studio Qwen (proxy üzerinden) |
+| `ekip-yerel` | kişisel veri, log/JSON kontrolü | yok: `model: ekip-yerel` (R9; Claude yedeği yok, istek reddedilir) | LM Studio Qwen (doğrudan bu makineden, proxy'siz) |
 
 Seviye adları sabittir. Kişi yalnız sağ tarafı, yani hangi modele bağlandıklarını değiştirir. Varsayılanların hepsi Claude'dur, böylece proxy'si olmayan bir ekip üyesinde de her şey çalışır.
 
@@ -116,7 +116,7 @@ Seviye adları sabittir. Kişi yalnız sağ tarafı, yani hangi modele bağland�
   - Hedef Claude ise yalnız gövdedeki model adı değişir, istek Anthropic'e gider.
   - Hedef Claude değilse istek proxy'ye gönderilir: adres değişir, `Authorization` başlığı çıkarılır, kişinin proxy anahtarı eklenir.
 - Hedef proxy'deyken proxy'ye ulaşılamazsa ya da proxy 429/5xx dönerse istek aynı seviyenin Claude yedeğiyle Anthropic'e gönderilir. Durum satırında kısa bir not gösterilir.
-- **İstisna (Selim kararı): `ekip-yerel` yedeğe düşmez.** Bu seviyenin amacı kişisel verinin makineden çıkmamasıdır. Yerel model kapalıysa istek reddedilir ve açık bir hata verilir: "Yerel model kapalı; LM Studio'yu aç ya da işi kişisel veri olmadan ver." Yerel rolün `model:` satırında da bir Claude modeli durur. Eklentisi olmayan bir kişide bu rol Claude'da çalışabilir; bu yüzden yerel rolün açıklaması ve README, "eklenti ve yerel model yoksa kişisel veri verme" uyarısını taşır.
+- **İstisna (Selim kararı): `ekip-yerel` yedeğe düşmez.** Bu seviyenin amacı kişisel verinin makineden çıkmamasıdır. Yerel model kapalıysa istek reddedilir ve açık bir hata verilir: "Yerel model kapalı; LM Studio'yu aç ya da işi kişisel veri olmadan ver." **Güncelleme (R9):** Yerel rolün (Ocak) `model:` satırı `ekip-yerel`dir, Claude modeli değil. Bu adı Claude tanımaz; eklentisi olmayan kişide Ocak çalışmaz, iş Claude'a gitmez. İstek proxy'ye değil, doğrudan bu makinedeki LM Studio'ya gider; adres bu makine değilse (`127.0.0.1`, `localhost`, `[::1]` dışı) istek reddedilir. README yine "eklenti ve yerel model yoksa kişisel veri verme" uyarısını taşır.
 - `ekip` eklentisi gelince deneme modu (`dev-mods/.../modeller`) kaldırılır. İki mod birlikte açık kalırsa aynı istek iki kez yönlendirilir.
 - `ekip-` ile başlamayan isteklere dokunulmaz (ana oturum, superpowers'ın kendi ajanları, diğer eklentiler).
 - Ekip dışındaki ajanlarda doğrudan model adı (`glm-5.4` gibi) kullanılırsa o da proxy'ye gider. Denemede bu yol çalıştı; kullanıcı isterse bu davranış kapatılabilir.

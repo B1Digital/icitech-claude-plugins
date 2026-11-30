@@ -15,7 +15,7 @@ Gerçek müşteri/misafir/kullanıcı verisi içeren dosya, veritabanı çıktı
 - **E-posta:** yerel kısmın ilk harfi + `***`, alan adı kalır. `a***@ornek.com`. Alan adı da kişiye özelse (şirket adı) `***` yap.
 - **TCKN** (11 hane): ilk 2 + son 2 kalır. `12*******90`. Tam TCKN hiçbir yere yazılmaz.
 - **Kart numarası (PAN)** (13-19 hane): yalnız son 4 kalır. `**** **** **** 1234`. CVV, son kullanma tarihi, manyetik veri hiç yazılmaz.
-- **IBAN** (`TR` + 24 hane): ilk 4 + son 4 kalır. `TR12 **** **** **** **** **34`.
+- **IBAN** (`TR` + 24 hane): ilk 4 + son 4 kalır. `TR12 **** **** **** **** **12 34`.
 - **Ad-soyad:** baş harfler. `A. Y.`
 - **Adres:** yalnız il/ilçe kalır; sokak, kapı no silinir.
 - **Kimlik doğrulama sırları** (parola, token, API anahtarı, oturum çerezi): hiç yazılmaz, `[SIR]` yaz.

@@ -213,3 +213,57 @@ test('ekip.son yazilamazsa yonlendirme surer', async () => {
   await gonder(k, 'Seviye: ekip-metin')
   expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual(['http://127.0.0.1:8317/v1/messages?beta=true'])
 })
+
+test('yerel adres bu makine degilse reddedilir', async () => {
+  for (const url of ['http://10.0.0.5:1234', 'https://lm.ornek.com', 'http://127.0.0.1.ornek.com:1234']) {
+    const k = kur({ ayar: JSON.stringify({ ...AYAR, yerel: { url } }) })
+    expect(await gonder(k, 'Seviye: ekip-yerel')).toEqual({ deny: RED })
+    expect(k.gorulen.length).toBe(0)
+    expect(k.son.map((x) => x.yol)).toEqual(['red'])
+  }
+  for (const url of ['http://localhost:1234', 'http://[::1]:1234']) {
+    const k = kur({ ayar: JSON.stringify({ ...AYAR, yerel: { url } }) })
+    await gonder(k, 'Seviye: ekip-yerel')
+    expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([url + '/v1/messages?beta=true'])
+  }
+})
+
+test('isaret yoksa model ekip-yerel ise yerel sayilir', async () => {
+  const govdeYerel = JSON.stringify({ model: 'ekip-yerel', system: 'özetlenmiş bağlam', messages: [] })
+  const e = { url: MSJ, init: { method: 'POST', headers: {}, body: govdeYerel } }
+  const k = kur()
+  await yonlendir(k.$, e, k.next)
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual(['http://127.0.0.1:1234/v1/messages?beta=true'])
+  const k2 = kur({ models: () => { throw new Error('ECONNREFUSED') } })
+  expect(await yonlendir(k2.$, e, k2.next)).toEqual({ deny: RED })
+  expect(yakala(k2.$, e, k2.next)).toEqual({ deny: RED })
+  expect(mesajlar(k2.gorulen).length).toBe(0)
+})
+
+test('claude takma adi ve buyuk harfli claude hedefi yalniz gecer', async () => {
+  for (const hedef of ['opus', 'sonnet', 'haiku', 'Claude-Opus-x', 'eu.claude-x']) {
+    const k = kur({ ayar: JSON.stringify({ ...AYAR, seviyeler: { 'ekip-metin': hedef, 'ekip-yerel': hedef } }) })
+    await gonder(k, 'Seviye: ekip-metin')
+    expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+    expect(k.gorulen.length).toBe(1)
+    expect(await gonder(k, 'Seviye: ekip-yerel')).toEqual({ deny: RED })
+    expect(k.gorulen.length).toBe(1)
+  }
+})
+
+test('yerel count_tokens istegi de yerel modele gider', async () => {
+  const k = kur()
+  const url = 'https://api.anthropic.com/v1/messages/count_tokens?beta=true'
+  await yonlendir(k.$, { url, init: { method: 'POST', headers: {}, body: govde('Seviye: ekip-yerel') } }, k.next)
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual(['http://127.0.0.1:1234/v1/messages/count_tokens?beta=true'])
+})
+
+test('adres sonundaki egik cizgi atilir', async () => {
+  const k = kur({ ayar: JSON.stringify({ ...AYAR, proxy: { url: 'http://127.0.0.1:8317/', key: 'test-anahtar' }, yerel: { url: 'http://127.0.0.1:1234/' } }) })
+  await gonder(k, 'Seviye: ekip-metin')
+  await gonder(k, 'Seviye: ekip-yerel')
+  expect(k.gorulen.map((x) => x.url)).toEqual([
+    'http://127.0.0.1:8317/v1/models', 'http://127.0.0.1:8317/v1/messages?beta=true',
+    'http://127.0.0.1:1234/v1/models', 'http://127.0.0.1:1234/v1/messages?beta=true',
+  ])
+})

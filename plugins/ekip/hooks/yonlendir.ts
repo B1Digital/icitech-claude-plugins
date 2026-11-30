@@ -12,6 +12,10 @@ const ISARET = /^Seviye: (ekip-(?:ust|orta|metin|ceviri|hafif|yerel))\s*$/m
 const RED = "Bu makinede yerel model yok ya da kapalı; kişisel veri içeren işi Ocak'a verme."
 const TTL = 60_000
 const SON = { plugin: 'ekip', key: 'son' } as const
+// Tek kural (ekip-kur.py ve ajanlar paneliyle aynı): adında claude geçen ya da Claude takma adı olan model Claude'dur.
+export const claudeMu = (m: string) => /claude/i.test(m) || /^(opus|sonnet|haiku)$/i.test(m)
+// Yerel istek kişisel veri taşır; yalnız bu makinedeki sunucuya gidebilir.
+const buMakine = (u: string) => { try { return ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(new URL(u).hostname) } catch { return false } }
 
 // Panel (ajanlar) gerçek modeli buradan okur; yazılamazsa yönlendirme yine sürer.
 async function bildir($: any, seviye: Seviye, model: string, yol: Son['yol']) {
@@ -51,9 +55,13 @@ export async function hedefHazir($: any, taban: string, model: string, key?: str
   return !!(await o.ids)?.includes(model)
 }
 
-// İstek gövdesinden seviye; ayrıştırılamazsa undefined.
+// İstek gövdesinden seviye; ayrıştırılamazsa undefined. İşaret düşse de (ör. bağlam sıkıştırması) model: ekip-yerel yerel sayılır.
 export function seviyeOku(e: { init?: HttpInit }): Seviye | undefined {
-  try { return typeof e.init?.body === 'string' ? seviyeBul(JSON.parse(e.init.body)?.system) : undefined } catch { return undefined }
+  try {
+    if (typeof e.init?.body !== 'string') return undefined
+    const j = JSON.parse(e.init.body)
+    return seviyeBul(j?.system) ?? (j?.model === 'ekip-yerel' ? 'ekip-yerel' : undefined)
+  } catch { return undefined }
 }
 
 const mesajMi = (e: { url: string }, next: any) => next.origin.plugin === 'engine' && e.url.includes('/v1/messages')
@@ -79,12 +87,12 @@ async function yonlendirSeviye($: any, e: { url: string; init?: HttpInit }, next
   const ayar = await ayarOku($)
   const yerel = seviye === 'ekip-yerel'
   const hedef = ayar.seviyeler?.[seviye] ?? ''
-  const taban = yerel ? ayar.yerel?.url : ayar.proxy?.url
+  const taban = (yerel ? ayar.yerel?.url : ayar.proxy?.url)?.replace(/\/+$/, '')
   const key = yerel ? undefined : ayar.proxy?.key
-  // Eşleme boş ya da claude-*: istek bilerek Claude'a gider, yedek sayılmaz, ekip.son yazılmaz (yerelde red yazılır).
-  if (!hedef || hedef.startsWith('claude')) return yerel ? (await bildir($, seviye, hedef, 'red'), { deny: RED }) : next(e)
+  // Eşleme boş ya da Claude (claudeMu): istek bilerek Claude'a gider, yedek sayılmaz, ekip.son yazılmaz (yerelde red yazılır).
+  if (!hedef || claudeMu(hedef)) return yerel ? (await bildir($, seviye, hedef, 'red'), { deny: RED }) : next(e)
   // P0: aynı hook'ta next ikinci kez çağrılamaz; yedek kararı yönlendirmeden önce verilir.
-  if (!taban || (!yerel && !key) || !(await hedefHazir($, taban, hedef, key))) {
+  if (!taban || (yerel && !buMakine(taban)) || (!yerel && !key) || !(await hedefHazir($, taban, hedef, key))) {
     if (yerel) { await bildir($, seviye, hedef, 'red'); return { deny: RED } }
     await bildir($, seviye, String(j.model ?? ''), 'claude-yedek')
     $.ui.status(`ekip: ${hedef} hazır değil, Claude yedeği`)

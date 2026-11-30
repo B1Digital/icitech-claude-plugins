@@ -54,6 +54,7 @@ Commit kuralı: uygulayıcı alt ajan commit atmaz. Ana oturum (controller) her 
 
 - Rol ajanı raporunu `.claude/ekip/raporlar/<YYYY-MM-DD>-<rol>-<iş>.md` dosyasına yazar. Rol ajanları yalnız oraya yazabilir (kanca engeller).
 - Ajan kısa özet döner; ayrıntı için dosyayı **sen** oku.
+- Write aracı olmayan rolün (ör. Bora) raporunu ana oturum dosyaya koyar.
 - Bulguları kodlayan ajana düzelttir. Rol ajanı kod değiştirmez.
 
 ## 6. Ocak (yerel)

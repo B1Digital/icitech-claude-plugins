@@ -18,9 +18,11 @@ ADLAR = {
     "destek": "Defne", "ceviri": "Cem", "yerel": "Ocak", "veritabani": "Volkan",
     "operasyon": "Fırat", "kvkk": "Hande", "yazar": "Yeşim",
 }
+# yerel: bilerek API'nin tanımadığı model adı; eklenti/yerel model yoksa ajan bulutta çalışmaz, hata verir.
+YEREL_MODEL = "ekip-yerel"
 SEVIYE_MODEL = {
     "ekip-ust": "opus", "ekip-orta": "sonnet", "ekip-metin": "sonnet",
-    "ekip-ceviri": "sonnet", "ekip-hafif": "haiku", "ekip-yerel": "haiku",
+    "ekip-ceviri": "sonnet", "ekip-hafif": "haiku", "ekip-yerel": YEREL_MODEL,  # yerelde Claude yedeği yok (R9)
 }
 ROL_SEVIYE = {
     "pm": "ekip-orta", "cto": "ekip-ust", "guvenlik": "ekip-ust", "pentest": "ekip-orta",
@@ -29,8 +31,6 @@ ROL_SEVIYE = {
     "yerel": "ekip-yerel", "veritabani": "ekip-ust", "operasyon": "ekip-orta", "kvkk": "ekip-orta",
     "yazar": "ekip-metin",
 }
-# yerel: bilerek API'nin tanımadığı model adı; eklenti/yerel model yoksa ajan bulutta çalışmaz, hata verir.
-YEREL_MODEL = "ekip-yerel"
 ZORUNLU = ("name", "description", "tools", "model")
 # Kapalıya düşer: betik yoksa ya da sıfır dışı dönerse yazma reddedilir.
 KANCA = """command: 'sh "$CLAUDE_PROJECT_DIR/.claude/ekip/yaz-siniri.sh" || exit 2'"""

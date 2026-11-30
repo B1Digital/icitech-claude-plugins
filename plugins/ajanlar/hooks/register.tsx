@@ -25,7 +25,9 @@ const gercekOf = (r: Run, son: EkipSon | undefined): Gercek | null =>
     : son && son.seviye === r.seviye && son.zaman >= r.startedAt ? { model: son.model, yol: son.yol }
     : r.eslenen ? { model: r.eslenen, yol: 'eşleme' } : null
 // A mapped non-Claude model counts too: another level's decision may hide this agent's own, but its request still left Claude.
-const kotali = (g: Gercek | null) => !!g && (g.yol === 'proxy' || g.yol === 'yerel' || (g.yol === 'eşleme' && !g.model.startsWith('claude')))
+// Same rule as ekip (yonlendir.ts claudeMu): a model is Claude if its name has "claude" or it is a Claude alias.
+const claudeMu = (m: string) => /claude/i.test(m) || /^(opus|sonnet|haiku)$/i.test(m)
+const kotali = (g: Gercek | null) => !!g && (g.yol === 'proxy' || g.yol === 'yerel' || (g.yol === 'eşleme' && !claudeMu(g.model)))
 
 // `.claude/agents/<type>.md` written by /ekip-kur: name before " — " in the description, level from the body's Seviye line.
 // shortcut: the file is looked up by the agent type; a file named apart from its `name` is not found.
