@@ -7,7 +7,7 @@ const res = (status: number, text = '') => ({ status, ok: status >= 200 && statu
 const liste = (...ids: string[]) => res(200, JSON.stringify({ data: ids.map((id) => ({ id })) }))
 const govde = (system: unknown, messages: unknown = [{ role: 'user', content: 'x' }]) => JSON.stringify({ model: 'claude-sonnet-5-5', system, messages })
 
-import { yonlendir, seviyeBul, _onbellekSifirla } from '../hooks/yonlendir'
+import { yonlendir, yakala, seviyeBul, _onbellekSifirla } from '../hooks/yonlendir'
 
 // Motorun model isteği testten çıkarılamaz ($.http.fetch'i test çağıramaz); kanca doğrudan, sahte $ ve next ile sınanır.
 function kur(o: { ayar?: string | Error; models?: () => any; reply?: () => any } = {}) {
@@ -135,4 +135,35 @@ test('yerel seviye yerel adrese anahtarsiz gider', async () => {
   expect(m.map((x) => x.url)).toEqual(['http://127.0.0.1:1234/v1/messages?beta=true'])
   expect(m[0]!.init.headers['x-api-key']).toBeUndefined()
   expect(k.gorulen.find((x) => x.url.includes('/v1/models'))!.url).toBe('http://127.0.0.1:1234/v1/models')
+})
+
+test('yerel istekte kanca patlarsa reddedilir', async () => {
+  const k = kur()
+  k.$.ui.status = () => { throw new Error('boom') }
+  expect(await gonder(k, 'Seviye: ekip-yerel')).toEqual({ deny: RED })
+  const k2 = kur()
+  k2.$.fs.read = async () => { throw new Error('boom') }
+  expect(await gonder(k2, 'Seviye: ekip-yerel')).toEqual({ deny: RED })
+})
+
+test('yakala yerelde reddeder, digerinde gecirir', async () => {
+  const k = kur()
+  const e = (s: string) => ({ url: MSJ, init: { body: govde(s) } })
+  expect(yakala(k.$, e('Seviye: ekip-yerel'), k.next)).toEqual({ deny: RED })
+  expect(mesajlar(k.gorulen).length).toBe(0)
+  await yakala(k.$, e('Seviye: ekip-metin'), k.next)
+  expect(mesajlar(k.gorulen).length).toBe(1)
+})
+
+test('proxy anahtari yoksa yedek durum satiri', async () => {
+  const k = kur({ ayar: JSON.stringify({ seviyeler: { 'ekip-metin': 'glm-5.4' } }) })
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  expect(k.durum).toEqual(['ekip: glm-5.4 hazır değil, Claude yedeği'])
+})
+
+test('paralel istekler tek models cagrisi yapar', async () => {
+  const k = kur()
+  await Promise.all([gonder(k, 'Seviye: ekip-metin'), gonder(k, 'Seviye: ekip-metin')])
+  expect(k.gorulen.filter((x) => x.url.includes('/v1/models')).length).toBe(1)
 })

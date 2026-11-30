@@ -25,38 +25,55 @@ export async function ayarOku($: any): Promise<Ayarlar> {
   } catch { return {} }
 }
 
-const onbellek = new Map<string, { t: number; ids: string[] | null }>()
+// Aynı taban için tek istek: sürerken gelenler aynı Promise'i bekler.
+const onbellek = new Map<string, { t: number; ids: Promise<string[] | null> }>()
 export const _onbellekSifirla = () => onbellek.clear()
 
 export async function hedefHazir($: any, taban: string, model: string, key?: string): Promise<boolean> {
   let o = onbellek.get(taban)
   if (!o || Date.now() - o.t > TTL) {
-    let ids: string[] | null = null
-    try {
-      const r = await $.http.fetch(taban + '/v1/models', key ? { headers: { 'x-api-key': key } } : undefined)
-      if (r.ok) ids = (JSON.parse(r.text).data ?? []).map((m: any) => m.id)
-    } catch { /* ulaşılamıyor: ids null kalır */ }
+    const ids = (async () => {
+      try {
+        const r = await $.http.fetch(taban + '/v1/models', key ? { headers: { 'x-api-key': key } } : undefined)
+        return r.ok ? ((JSON.parse(r.text).data ?? []).map((m: any) => m.id) as string[]) : null
+      } catch { return null } // ulaşılamıyor
+    })()
     o = { t: Date.now(), ids }
     onbellek.set(taban, o)
   }
-  return !!o.ids?.includes(model)
+  return !!(await o.ids)?.includes(model)
+}
+
+// İstek gövdesinden seviye; ayrıştırılamazsa undefined.
+export function seviyeOku(e: { init?: HttpInit }): Seviye | undefined {
+  try { return typeof e.init?.body === 'string' ? seviyeBul(JSON.parse(e.init.body)?.system) : undefined } catch { return undefined }
+}
+
+// Kanca düşerse ya da atarsa kişisel veri Claude'a gitmesin: yerel istek reddedilir.
+export function yakala(_$: any, e: { init?: HttpInit }, next: any): any {
+  return seviyeOku(e) === 'ekip-yerel' ? { deny: RED } : next(e)
 }
 
 export async function yonlendir($: any, e: { url: string; init?: HttpInit }, next: any): Promise<any> {
-  if (next.origin.plugin !== 'engine' || !e.url.includes('/v1/messages')) return next(e)
-  const govde = e.init?.body
-  if (typeof govde !== 'string') return next(e)
-  let j: any
-  try { j = JSON.parse(govde) } catch { return next(e) }
-  const seviye = seviyeBul(j?.system)
+  const seviye = next.origin.plugin === 'engine' && e.url.includes('/v1/messages') ? seviyeOku(e) : undefined
   if (!seviye) return next(e)
+  if (seviye !== 'ekip-yerel') return yonlendirSeviye($, e, next, seviye)
+  try { return await yonlendirSeviye($, e, next, seviye) } catch { return { deny: RED } }
+}
 
+async function yonlendirSeviye($: any, e: { url: string; init?: HttpInit }, next: any, seviye: Seviye): Promise<any> {
+  const j = JSON.parse(e.init!.body as string)
   const ayar = await ayarOku($)
   const yerel = seviye === 'ekip-yerel'
   const hedef = ayar.seviyeler?.[seviye] ?? ''
   const taban = yerel ? ayar.yerel?.url : ayar.proxy?.url
   const key = yerel ? undefined : ayar.proxy?.key
-  if (!hedef || hedef.startsWith('claude') || !taban || (!yerel && !key)) return yerel ? { deny: RED } : next(e)
+  if (!hedef || hedef.startsWith('claude')) return yerel ? { deny: RED } : next(e)
+  if (!taban || (!yerel && !key)) {
+    if (yerel) return { deny: RED }
+    $.ui.status(`ekip: ${hedef} hazır değil, Claude yedeği`)
+    return next(e)
+  }
 
   // P0: aynı hook'ta next ikinci kez çağrılamaz; yedek kararı yönlendirmeden önce verilir.
   if (!(await hedefHazir($, taban, hedef, key))) {
