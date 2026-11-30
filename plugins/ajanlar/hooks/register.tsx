@@ -24,7 +24,8 @@ const gercekOf = (r: Run, son: EkipSon | undefined): Gercek | null =>
   !r.seviye ? null
     : son && son.seviye === r.seviye && son.zaman >= r.startedAt ? { model: son.model, yol: son.yol }
     : r.eslenen ? { model: r.eslenen, yol: 'eşleme' } : null
-const kotali = (g: Gercek | null) => g?.yol === 'proxy' || g?.yol === 'yerel'
+// A mapped non-Claude model counts too: another level's decision may hide this agent's own, but its request still left Claude.
+const kotali = (g: Gercek | null) => !!g && (g.yol === 'proxy' || g.yol === 'yerel' || (g.yol === 'eşleme' && !g.model.startsWith('claude')))
 
 // `.claude/agents/<type>.md` written by /ekip-kur: name before " — " in the description, level from the body's Seviye line.
 // shortcut: the file is looked up by the agent type; a file named apart from its `name` is not found.
@@ -32,7 +33,7 @@ const ekipAjan = async ($: EngineInterface, type: string, cwd: string | undefine
   if (!/^[\w-]+$/.test(type)) return null
   try {
     const md = await $.fs.read(`${cwd ?? await $.session.cwd()}/.claude/agents/${type}.md`)
-    const seviye = md.match(/^Seviye: (ekip-[a-z]+)\s*$/m)?.[1]
+    const seviye = md.match(/^Seviye: (ekip-(?:ust|orta|metin|ceviri|hafif|yerel))\s*$/m)?.[1]
     if (!seviye) return null
     const ad = md.match(/^description:\s*["']?(.+?)\s+—\s/m)?.[1] ?? null
     let eslenen: string | null = null
@@ -319,7 +320,7 @@ export const register: Register = on => {
     }
     if (id && u) {
       const cost = costOf(u.model, u)
-      const son = await ekipSon($)
+      const son = (await read($, runs)).some(r => r.agentId === id && r.seviye) ? await ekipSon($) : undefined
       await patch($, r => r.agentId === id, r => ({
         ...r,
         istek: r.istek + 1,
@@ -434,7 +435,7 @@ export const register: Register = on => {
       <Text>
         <Text dimColor>↑</Text>{tokens(r.tokensIn)} <Text dimColor>↓</Text>{tokens(r.tokensOut)}
         {r.usd !== null && <Text bold color="suggestion"> ~{usd(r.usd)}</Text>}
-        {r.usd === null && kotali(gercekOf(r, son)) && <Text dimColor> · {gercekOf(r, son)!.yol === 'yerel' ? 'ücretsiz' : `${r.istek} istek`}</Text>}
+        {r.usd === null && kotali(gercekOf(r, son)) && <Text dimColor> · {r.seviye === 'ekip-yerel' || gercekOf(r, son)!.yol === 'yerel' ? 'ücretsiz' : `${r.istek} istek`}</Text>}
       </Text>
     )
     const indent = (r: Run) => (r.parentAgentId ? '  ' : '')

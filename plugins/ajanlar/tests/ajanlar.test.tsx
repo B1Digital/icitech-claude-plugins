@@ -158,3 +158,14 @@ test('(c) ekip yoksa kart değişmez', async ($, on) => {
   expect(await var_(ui, /Bora|ekip-/)).toBe('yok /Bora|ekip-/')
   await ui.unmount()
 })
+
+test('(d) başka seviyenin kararı varken eşlenen kota modeli dolarla sayılmaz', async ($, on) => {
+  ekipOrtami(on, {
+    son: { seviye: 'ekip-orta', model: 'glm-5.4', yol: 'proxy', zaman: Date.now() + 60_000 },
+    ayar: JSON.stringify({ seviyeler: { 'ekip-ust': 'gemini-3-pro' } }),
+  })
+  const ui = await kart($)
+  expect(await var_(ui, /ekip-ust → gemini-3-pro \(eşleme\)/)).toBe('var')
+  expect((await ui.find({ type: 'Text', text: /↑1\.0k ↓300/ }))?.text.split('│ ')[1]).toBe('↑1.0k ↓300 · 1 istek')
+  await ui.unmount()
+})
