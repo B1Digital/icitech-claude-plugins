@@ -1,6 +1,7 @@
 import type { HttpInit } from 'claude-code'
+import type { Seviye, Son } from '../types'
 
-export type Seviye = 'ekip-ust' | 'ekip-orta' | 'ekip-metin' | 'ekip-ceviri' | 'ekip-hafif' | 'ekip-yerel'
+export type { Seviye }
 export type Ayarlar = {
   proxy?: { url: string; key: string }
   yerel?: { url: string }
@@ -10,6 +11,12 @@ export type Ayarlar = {
 const ISARET = /^Seviye: (ekip-(?:ust|orta|metin|ceviri|hafif|yerel))\s*$/m
 const RED = "Bu makinede yerel model yok ya da kapalı; kişisel veri içeren işi Ocak'a verme."
 const TTL = 60_000
+const SON = { plugin: 'ekip', key: 'son' } as const
+
+// Panel (ajanlar) gerçek modeli buradan okur; yazılamazsa yönlendirme yine sürer.
+async function bildir($: any, seviye: Seviye, model: string, yol: Son['yol']) {
+  try { await $.state.set(SON, { seviye, model, yol, zaman: Date.now() }) } catch {}
+}
 
 // Yalnız system alanına bakılır; messages'a asla.
 export function seviyeBul(system: unknown): Seviye | undefined {
@@ -74,16 +81,12 @@ async function yonlendirSeviye($: any, e: { url: string; init?: HttpInit }, next
   const hedef = ayar.seviyeler?.[seviye] ?? ''
   const taban = yerel ? ayar.yerel?.url : ayar.proxy?.url
   const key = yerel ? undefined : ayar.proxy?.key
-  if (!hedef || hedef.startsWith('claude')) return yerel ? { deny: RED } : next(e)
-  if (!taban || (!yerel && !key)) {
-    if (yerel) return { deny: RED }
-    $.ui.status(`ekip: ${hedef} hazır değil, Claude yedeği`)
-    return next(e)
-  }
-
+  // Eşleme boş ya da claude-*: istek bilerek Claude'a gider, yedek sayılmaz, ekip.son yazılmaz (yerelde red yazılır).
+  if (!hedef || hedef.startsWith('claude')) return yerel ? (await bildir($, seviye, hedef, 'red'), { deny: RED }) : next(e)
   // P0: aynı hook'ta next ikinci kez çağrılamaz; yedek kararı yönlendirmeden önce verilir.
-  if (!(await hedefHazir($, taban, hedef, key))) {
-    if (yerel) return { deny: RED }
+  if (!taban || (!yerel && !key) || !(await hedefHazir($, taban, hedef, key))) {
+    if (yerel) { await bildir($, seviye, hedef, 'red'); return { deny: RED } }
+    await bildir($, seviye, String(j.model ?? ''), 'claude-yedek')
     $.ui.status(`ekip: ${hedef} hazır değil, Claude yedeği`)
     return next(e)
   }
@@ -94,6 +97,7 @@ async function yonlendirSeviye($: any, e: { url: string; init?: HttpInit }, next
   }
   if (key) headers['x-api-key'] = key
   const u = new URL(e.url)
+  await bildir($, seviye, hedef, yerel ? 'yerel' : 'proxy')
   $.ui.status(`ekip: ${seviye} → ${hedef}`)
   return next({ ...e, url: taban + u.pathname + u.search, init: { ...e.init, headers, body: JSON.stringify({ ...j, model: hedef }), compress: undefined } })
 }

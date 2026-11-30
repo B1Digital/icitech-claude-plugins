@@ -13,6 +13,8 @@ Ajan bölümleri:
 
 Her ajan kartında token sayısı ve tahmini maliyet canlı artar (`↑182k ↓4.1k ~$0.42`). Tahmin, modelin liste fiyatıyla hesaplanır. Fiyatlar [LiteLLM'in herkese açık listesinden](https://github.com/BerriAI/litellm) (harcama panelinin kullandığı ccusage ile aynı kaynak) günde bir kez çekilir. İnternet yoksa son kaydedilen liste, o da yoksa eklentideki yedek tablo kullanılır. Abonelikle kullanıyorsan bu tutar API fiyatı karşılığıdır, ayrıca ödemezsin.
 
+`ekip` eklentisinin rol ajanlarında kart, rolün adını, seviyesini ve isteğin gerçekten gittiği modeli gösterir (`Bora · guvenlik · ekip-ust → glm-5.4`). Model `ekip`'in son yönlendirme kararından gelir; karar yoksa `~/.claude/ekip/ayarlar.json` eşlemesi "(eşleme)" notuyla yazılır. Claude yedeğine düşen istek sarı, reddedilen kırmızı görünür. Kota paketli modellerde dolar yerine istek sayısı, yerel modelde "ücretsiz" yazar. `ekip` kurulu değilse kart eskisi gibidir.
+
 Panelin en altında sabit bir özet durur: kaç ajan çalıştı, toplam süre, en uzun süren ajan, ajanların tahmini toplam maliyeti ve oturumun kesin maliyeti (Claude Code'un verdiği, ana konuşma dahil).
 
 Panel yeniden yüklenirse o an çalışan ajanların kartı geri gelir. Yeniden yüklemeden önceki adımları bilinmez.

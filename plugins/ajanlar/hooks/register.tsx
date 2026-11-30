@@ -1,17 +1,49 @@
 import { atom, read, update } from 'claude-code'
 import type { Color, EngineInterface, ModelUsage, Register } from 'claude-code'
 
-import type { Main, Run, RunStatus, Workflow } from '../types'
+import type { EkipSon, Main, Run, RunStatus, Workflow } from '../types'
 
 const PANE = 'agents'
 const TITLE = 'Ajanlar'
 const KEEP = 40
 const STRIP = 18
 
-const runs = atom({ plugin: 'ajanlar', key: 'runs' } as const, [], { shape: 'runs-3' })
+const runs = atom({ plugin: 'ajanlar', key: 'runs' } as const, [], { shape: 'runs-4' })
 const IDLE: Main = { busy: false, since: 0, tools: 0, errors: 0, recent: [], last: null, tokensIn: 0, tokensOut: 0, usd: 0 }
 const main = atom({ plugin: 'ajanlar', key: 'main' } as const, IDLE, { shape: 'main-1' })
 const workflows = atom({ plugin: 'ajanlar', key: 'workflows' } as const, [], { shape: 'workflows-1' })
+
+// The ekip plugin's last routing decision (its contract); absent when ekip is not installed.
+const EKIP_SON = { plugin: 'ekip', key: 'son' } as const
+const ekipSon = async ($: EngineInterface): Promise<EkipSon | undefined> => {
+  try { return (await ($.state.get as any)(EKIP_SON)).value } catch { return undefined }
+}
+// One decision feeds every agent of its level started before it; an older one or another level's is not this agent's.
+type Gercek = { model: string; yol: EkipSon['yol'] | 'eşleme' }
+const gercekOf = (r: Run, son: EkipSon | undefined): Gercek | null =>
+  !r.seviye ? null
+    : son && son.seviye === r.seviye && son.zaman >= r.startedAt ? { model: son.model, yol: son.yol }
+    : r.eslenen ? { model: r.eslenen, yol: 'eşleme' } : null
+const kotali = (g: Gercek | null) => g?.yol === 'proxy' || g?.yol === 'yerel'
+
+// `.claude/agents/<type>.md` written by /ekip-kur: name before " — " in the description, level from the body's Seviye line.
+// shortcut: the file is looked up by the agent type; a file named apart from its `name` is not found.
+const ekipAjan = async ($: EngineInterface, type: string, cwd: string | undefined) => {
+  if (!/^[\w-]+$/.test(type)) return null
+  try {
+    const md = await $.fs.read(`${cwd ?? await $.session.cwd()}/.claude/agents/${type}.md`)
+    const seviye = md.match(/^Seviye: (ekip-[a-z]+)\s*$/m)?.[1]
+    if (!seviye) return null
+    const ad = md.match(/^description:\s*["']?(.+?)\s+—\s/m)?.[1] ?? null
+    let eslenen: string | null = null
+    try {
+      const ayar = JSON.parse(await $.fs.read(`${await $.env.get('HOME')}/.claude/ekip/ayarlar.json`))
+      const m = ayar?.seviyeler?.[seviye]
+      eslenen = typeof m === 'string' && m ? m : null
+    } catch {}
+    return { ad, seviye, eslenen }
+  } catch { return null }
+}
 
 const isOpen = async ($: EngineInterface) =>
   (await $.ui.panes()).some(pane => pane.id === PANE)
@@ -180,7 +212,7 @@ export const register: Register = on => {
           key: `adopted:${a.id}`, agentId: a.id, parentAgentId: a.parentId ?? null, description: a.description,
           subagentType: a.type, model: '?', background: true, startedAt: Date.now(), endedAt: null, status: 'running',
           tools: 0, errors: 0, recent: [], last: null, note: null, tokensIn: 0, tokensOut: 0, usd: 0,
-          workflowId: null, workflowIndex: null,
+          ad: null, seviye: null, eslenen: null, istek: 0, workflowId: null, workflowIndex: null,
         })),
     ].slice(-KEEP)))
     return next(e)
@@ -204,6 +236,7 @@ export const register: Register = on => {
       return next(e)
     }
     const key = `${e.tool_use_id}:${e.workflow?.agentIndex ?? ''}`
+    const ekip = await ekipAjan($, e.subagentType, e.cwd)
     const run: Run = {
       key,
       agentId: null,
@@ -223,6 +256,10 @@ export const register: Register = on => {
       tokensIn: 0,
       tokensOut: 0,
       usd: 0,
+      ad: ekip?.ad ?? null,
+      seviye: ekip?.seviye ?? null,
+      eslenen: ekip?.eslenen ?? null,
+      istek: 0,
       workflowId: e.workflow ? e.tool_use_id : null,
       workflowIndex: e.workflow?.agentIndex ?? null,
     }
@@ -282,11 +319,14 @@ export const register: Register = on => {
     }
     if (id && u) {
       const cost = costOf(u.model, u)
+      const son = await ekipSon($)
       await patch($, r => r.agentId === id, r => ({
         ...r,
+        istek: r.istek + 1,
+        // A quota-plan or local model has no list price: requests count instead of dollars.
+        usd: kotali(gercekOf(r, son)) || r.usd === null || cost === null ? null : r.usd + cost,
         tokensIn: r.tokensIn + u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens,
         tokensOut: r.tokensOut + u.output_tokens,
-        usd: r.usd === null || cost === null ? null : r.usd + cost,
       }))
     }
     return ran
@@ -342,6 +382,7 @@ export const register: Register = on => {
     }, null)
     const agentsUsd = list.reduce((sum, r) => sum + (r.usd ?? 0), 0)
     const { cost } = await $.session.usage()
+    const son = list.some(r => r.seviye) ? await ekipSon($) : undefined
 
     const badge = (r: Run) => {
       const role = roleOf(r)
@@ -371,9 +412,20 @@ export const register: Register = on => {
         {r.recent.length === 0 && <Text dimColor>· başlıyor</Text>}
       </Text>
     )
+    const YOL: Record<Gercek['yol'], Color | undefined> = { proxy: undefined, yerel: undefined, eşleme: undefined, 'claude-yedek': 'warning', red: 'error' }
+    const routed = (r: Run) => {
+      const g = gercekOf(r, son)
+      const text = !g ? shortModel(r.model)
+        : g.yol === 'claude-yedek' ? `${shortModel(g.model)} (Claude yedeği)`
+        : g.yol === 'red' ? (g.model ? `${g.model} (reddedildi)` : 'reddedildi')
+        : g.yol === 'eşleme' ? `${g.model} (eşleme)` : g.model
+      return <Text color={g ? YOL[g.yol] : undefined} bold={!!g && !!YOL[g.yol]}>{text}</Text>
+    }
     const meta = (r: Run) => (
       <Text dimColor>
-        {r.subagentType} · {shortModel(r.model)} · {r.tools} araç
+        {r.seviye
+          ? <Text>{r.ad ? `${r.ad} · ` : ''}{r.subagentType} · {r.seviye} → {routed(r)}</Text>
+          : <Text>{r.subagentType} · {shortModel(r.model)}</Text>} · {r.tools} araç
         {r.errors > 0 && <Text color="error"> · {r.errors} hata</Text>}
         {r.background && ' · arka plan'}
       </Text>
@@ -382,6 +434,7 @@ export const register: Register = on => {
       <Text>
         <Text dimColor>↑</Text>{tokens(r.tokensIn)} <Text dimColor>↓</Text>{tokens(r.tokensOut)}
         {r.usd !== null && <Text bold color="suggestion"> ~{usd(r.usd)}</Text>}
+        {r.usd === null && kotali(gercekOf(r, son)) && <Text dimColor> · {gercekOf(r, son)!.yol === 'yerel' ? 'ücretsiz' : `${r.istek} istek`}</Text>}
       </Text>
     )
     const indent = (r: Run) => (r.parentAgentId ? '  ' : '')

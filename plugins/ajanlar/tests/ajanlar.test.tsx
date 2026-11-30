@@ -98,3 +98,63 @@ test('the main session card and a workflow block show live', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /aşamalar: Review → Verify/ })) != null ? 'ok' : 'missing /aşamalar: Review → Verify/').toBe('ok')
   await ui.unmount()
 })
+
+// Ekip rol ajanı: proje ajan dosyası ve ekip modunun son yönlendirme kararı.
+const GUVENLIK = '---\nname: guvenlik\ndescription: "Bora — güvenlik denetçisi. Kimlik ve yetki."\ntools: Read\n---\nSeviye: ekip-ust\nŞablon: ekip/guvenlik@0.1.0\n\nSen Bora.'
+function ekipOrtami(on: any, o: { son?: unknown; ayar?: string; dosyaYok?: boolean } = {}) {
+  on('ui.panes', () => ({ value: [] }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: [], cost: { usd: 0 } } }))
+  on('session.cwd', () => ({ value: '/proje' }))
+  on('env.get', () => ({ value: '/home/t' }))
+  on('fs.read', (_: any, e: any) => {
+    if (e.path === '/proje/.claude/agents/guvenlik.md' && !o.dosyaYok) return { value: GUVENLIK }
+    if (e.path === '/home/t/.claude/ekip/ayarlar.json' && o.ayar) return { value: o.ayar }
+    throw new Error('ENOENT')
+  })
+  on('state.get', (_: any, e: any, next: any) =>
+    e.plugin === 'ekip' ? { value: { value: o.son, version: o.son ? 1 : 0 } } : next(e))
+  on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'g1' }))
+  on('turn.step', async function* (_: any, e: any) {
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: { model: 'claude-sonnet-5-5', input_tokens: 1000, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
+  })
+}
+const kart = async ($: any) => {
+  await $.agent.spawn({ prompt: 'p', description: 'Güvenlik denetimi', subagentType: 'guvenlik' })
+  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-sonnet-5-5', messageCount: 1, agentId: 'g1' })) { /* drain */ }
+  return $.ui.mount({ ...PANE, surface: 'terminal' })
+}
+const var_ = async (ui: any, re: RegExp) => ((await ui.find({ type: 'Text', text: re })) != null ? 'var' : `yok ${re}`)
+
+test('(a) ekip ajan kartında ad ve seviye görünür', async ($, on) => {
+  ekipOrtami(on)
+  const ui = await kart($)
+  expect(await var_(ui, /Bora · guvenlik · ekip-ust/)).toBe('var')
+  await ui.unmount()
+})
+
+test('(b) ekip.son proxy ise gerçek model görünür, dolar yok', async ($, on) => {
+  ekipOrtami(on, { son: { seviye: 'ekip-ust', model: 'glm-5.4', yol: 'proxy', zaman: Date.now() + 60_000 } })
+  const ui = await kart($)
+  expect(await var_(ui, /ekip-ust → glm-5\.4/)).toBe('var')
+  // The card's spend line counts requests, no dollar estimate (the footer's session total is not the card's).
+  expect((await ui.find({ type: 'Text', text: /↑1\.0k ↓300 · 1 istek/ }))?.text.includes('$')).toBe(false)
+  await ui.unmount()
+})
+
+test('(b2) ekip.son yoksa ayarlar eşlemesi "(eşleme)" notuyla', async ($, on) => {
+  ekipOrtami(on, { ayar: JSON.stringify({ proxy: { url: 'u', key: 'gizli' }, seviyeler: { 'ekip-ust': 'gemini-3-pro' } }) })
+  const ui = await kart($)
+  expect(await var_(ui, /ekip-ust → gemini-3-pro \(eşleme\)/)).toBe('var')
+  expect(await var_(ui, /gizli/)).toBe('yok /gizli/')
+  await ui.unmount()
+})
+
+test('(c) ekip yoksa kart değişmez', async ($, on) => {
+  ekipOrtami(on, { dosyaYok: true })
+  const ui = await kart($)
+  expect(await var_(ui, /guvenlik · sonnet-5-5 · 0 araç/)).toBe('var')
+  expect(await var_(ui, /~<\$0\.01/)).toBe('var')
+  expect(await var_(ui, /Bora|ekip-/)).toBe('yok /Bora|ekip-/')
+  await ui.unmount()
+})

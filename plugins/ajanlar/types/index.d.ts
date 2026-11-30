@@ -25,6 +25,14 @@ export type Run = {
   tokensOut: number
   /** Estimate from list prices; null when the model has no known price. */
   usd: number | null
+  /** Ekip role agent (`.claude/agents/<type>.md` with a `Seviye: ekip-…` line): its name from the description, before " — ". */
+  ad: string | null
+  /** Its level, `ekip-ust` …; null for any other agent. */
+  seviye: string | null
+  /** The model ~/.claude/ekip/ayarlar.json maps that level to, read at spawn; null when none. */
+  eslenen: string | null
+  /** Model requests the agent made. */
+  istek: number
   /** The Workflow tool call that started this agent's run; null for a plain subagent. */
   workflowId: string | null
   /** The agent's place among its workflow's agent() calls, from 1. */
@@ -51,6 +59,14 @@ export type Workflow = {
   name: string
   phases: string[]
   startedAt: number
+}
+
+/** The ekip plugin's last routing decision, as its contract declares it; read only, absent without ekip. */
+export type EkipSon = {
+  seviye: string
+  model: string
+  yol: 'proxy' | 'yerel' | 'claude-yedek' | 'red'
+  zaman: number
 }
 
 declare module 'claude-code' {

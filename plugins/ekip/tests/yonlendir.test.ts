@@ -15,7 +15,9 @@ function kur(o: { ayar?: string | Error; models?: () => any; reply?: () => any }
   _onbellekSifirla()
   const gorulen: { url: string; init?: any }[] = []
   const durum: string[] = []
+  const son: any[] = []
   const $: any = {
+    state: { set: async (ref: any, v: any) => { son.push({ ...ref, ...v, zaman: typeof v.zaman }) } },
     env: { get: async () => '/home/t' },
     fs: { read: async () => { if (o.ayar instanceof Error) throw o.ayar; return o.ayar ?? JSON.stringify(AYAR) } },
     http: { fetch: async (url: string, init?: any) => { gorulen.push({ url, init }); return (o.models ?? (() => liste('glm-5.4', 'qwen-yerel')))() } },
@@ -23,7 +25,7 @@ function kur(o: { ayar?: string | Error; models?: () => any; reply?: () => any }
   }
   const next: any = async (e: any) => { gorulen.push(e); return (o.reply ?? (() => res(200, 'ok')))() }
   next.origin = { plugin: 'engine' }
-  return { $, next, gorulen, durum }
+  return { $, next, gorulen, durum, son }
 }
 const mesajlar = (g: { url: string; init?: any }[]) => g.filter((x) => x.url.includes('/v1/messages'))
 async function gonder(k: ReturnType<typeof kur>, system: unknown, messages?: unknown) {
@@ -190,4 +192,24 @@ test('register: http.fetch kancasina catch baglanir ve next.called kuralina uyar
 test('yerel: next cagrildiktan sonra atilan hata deny olmaz, yukari gider', async () => {
   const k = kur({ reply: () => { throw new Error('akis koptu') } })
   await expect(gonder(k, 'Seviye: ekip-yerel')).rejects.toThrow('akis koptu')
+})
+
+test('her karar ekip.son olarak paylasilir', async () => {
+  const k = kur()
+  await gonder(k, 'Seviye: ekip-metin')
+  await gonder(k, 'Seviye: ekip-yerel')
+  await gonder(k, 'Seviye: ekip-ust')
+  const s = { plugin: 'ekip', key: 'son', zaman: 'number' }
+  expect(k.son).toEqual([{ ...s, seviye: 'ekip-metin', model: 'glm-5.4', yol: 'proxy' }, { ...s, seviye: 'ekip-yerel', model: 'qwen-yerel', yol: 'yerel' }])
+  const y = kur({ models: () => liste('baska-model') })
+  await gonder(y, 'Seviye: ekip-metin')
+  await gonder(y, 'Seviye: ekip-yerel')
+  expect(y.son).toEqual([{ ...s, seviye: 'ekip-metin', model: 'claude-sonnet-5-5', yol: 'claude-yedek' }, { ...s, seviye: 'ekip-yerel', model: 'qwen-yerel', yol: 'red' }])
+})
+
+test('ekip.son yazilamazsa yonlendirme surer', async () => {
+  const k = kur()
+  k.$.state.set = async () => { throw new Error('refused') }
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual(['http://127.0.0.1:8317/v1/messages?beta=true'])
 })
