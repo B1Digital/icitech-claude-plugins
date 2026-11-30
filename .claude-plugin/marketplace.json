@@ -39,6 +39,11 @@
       "name": "ici-testflight",
       "source": "./plugins/ici-testflight",
       "description": "Teslim edilen Flutter uygulamasını TestFlight'a çıkarır: projects'te bul/değiştir, Info.plist iPad ve şifreleme anahtarları, ASC kaydı, fastlane build/yükleme, internal test grubu ve public TestFlight linki"
+    },
+    {
+      "name": "ekip",
+      "source": "./plugins/ekip",
+      "description": "Projeye 17 rollü ajan ekibi kurar (/ekip-kur): PM, CTO, güvenlik, UX, QA, finans ve diğerleri; her rolün modeli isteğe bağlı proxy ya da yerel modele bağlanır"
     }
   ]
 }

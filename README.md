@@ -10,6 +10,7 @@ icitech team'in Claude Code için yaptığı eklentiler (mod'lar).
 | [ici-store-guard](plugins/ici-store-guard) | App Store ve Google Play'e göndermeden önce ret denetimi: kod, derlenmiş paket, mağaza görselleri, simülatörde reviewer testi; tek GO / NO-GO raporu |
 | [ici-game-ads](plugins/ici-game-ads) | Mobil oyunlar için Google Ads reklam öğeleri: oyunun kendi görsellerinden sinematik videolar (dikey, yatay, kare) ve yazısız reklam görselleri |
 | [ici-testflight](plugins/ici-testflight) | Teslim edilen Flutter uygulamasını tek komutla TestFlight'a çıkarır: Info.plist iPad/şifreleme anahtarları, ASC kaydı, fastlane yükleme, internal grup ve public link |
+| [ekip](plugins/ekip) | `/ekip-kur` ile projeye 17 rollü ajan ekibi kurar (PM, CTO, güvenlik, UX, QA, finans…); her rolün modeli isteğe bağlı proxy ya da yerel modele bağlanır |
 
 ## Kurulum
 
@@ -23,6 +24,7 @@ Claude Code oturumunda:
 /plugin install ici-store-guard@icitech
 /plugin install ici-game-ads@icitech
 /plugin install ici-testflight@icitech
+/plugin install ekip@icitech
 ```
 
 Tek satırda da olur:
