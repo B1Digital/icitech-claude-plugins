@@ -7,6 +7,7 @@ const res = (status: number, text = '') => ({ status, ok: status >= 200 && statu
 const liste = (...ids: string[]) => res(200, JSON.stringify({ data: ids.map((id) => ({ id })) }))
 const govde = (system: unknown, messages: unknown = [{ role: 'user', content: 'x' }]) => JSON.stringify({ model: 'claude-sonnet-5-5', system, messages })
 
+import { register } from '../hooks/register'
 import { yonlendir, yakala, seviyeBul, _onbellekSifirla } from '../hooks/yonlendir'
 
 // Motorun model isteği testten çıkarılamaz ($.http.fetch'i test çağıramaz); kanca doğrudan, sahte $ ve next ile sınanır.
@@ -166,4 +167,27 @@ test('paralel istekler tek models cagrisi yapar', async () => {
   const k = kur()
   await Promise.all([gonder(k, 'Seviye: ekip-metin'), gonder(k, 'Seviye: ekip-metin')])
   expect(k.gorulen.filter((x) => x.url.includes('/v1/models')).length).toBe(1)
+})
+
+test('register: http.fetch kancasina catch baglanir ve next.called kuralina uyar', async () => {
+  let ad = '', kanca: any, yakalayici: any
+  const on: any = (a: string, h: any) => { ad = a; kanca = h; return { catch: (c: any) => { yakalayici = c } } }
+  register(on, {} as any)
+  expect(ad).toBe('http.fetch')
+  expect(kanca).toBe(yonlendir)
+  expect(typeof yakalayici).toBe('function')
+  const k = kur()
+  const e = (s: string) => ({ url: MSJ, init: { body: govde(s) } })
+  expect(yakalayici(k.$, e('Seviye: ekip-yerel'), k.next)).toEqual({ deny: RED })
+  k.next.called = true
+  await yakalayici(k.$, e('Seviye: ekip-yerel'), k.next)
+  expect(mesajlar(k.gorulen).length).toBe(1)
+  k.next.called = false
+  await yakalayici(k.$, { url: 'https://x/baska', init: { body: govde('Seviye: ekip-yerel') } }, k.next)
+  expect(k.gorulen.length).toBe(2)
+})
+
+test('yerel: next cagrildiktan sonra atilan hata deny olmaz, yukari gider', async () => {
+  const k = kur({ reply: () => { throw new Error('akis koptu') } })
+  await expect(gonder(k, 'Seviye: ekip-yerel')).rejects.toThrow('akis koptu')
 })

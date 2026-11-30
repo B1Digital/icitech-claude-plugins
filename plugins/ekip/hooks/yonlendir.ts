@@ -49,16 +49,22 @@ export function seviyeOku(e: { init?: HttpInit }): Seviye | undefined {
   try { return typeof e.init?.body === 'string' ? seviyeBul(JSON.parse(e.init.body)?.system) : undefined } catch { return undefined }
 }
 
-// Kanca düşerse ya da atarsa kişisel veri Claude'a gitmesin: yerel istek reddedilir.
-export function yakala(_$: any, e: { init?: HttpInit }, next: any): any {
-  return seviyeOku(e) === 'ekip-yerel' ? { deny: RED } : next(e)
+const mesajMi = (e: { url: string }, next: any) => next.origin.plugin === 'engine' && e.url.includes('/v1/messages')
+
+// Kanca düşerse ya da atarsa kişisel veri Claude'a gitmesin: yerel istek, next çağrılmadıysa reddedilir; çağrıldıysa (istek yerel modele gitti) sonucu tekrar verilir.
+export function yakala(_$: any, e: { url: string; init?: HttpInit }, next: any): any {
+  return !next.called && mesajMi(e, next) && seviyeOku(e) === 'ekip-yerel' ? { deny: RED } : next(e)
 }
 
 export async function yonlendir($: any, e: { url: string; init?: HttpInit }, next: any): Promise<any> {
-  const seviye = next.origin.plugin === 'engine' && e.url.includes('/v1/messages') ? seviyeOku(e) : undefined
+  const seviye = mesajMi(e, next) ? seviyeOku(e) : undefined
   if (!seviye) return next(e)
   if (seviye !== 'ekip-yerel') return yonlendirSeviye($, e, next, seviye)
-  try { return await yonlendirSeviye($, e, next, seviye) } catch { return { deny: RED } }
+  // next çağrıldıysa istisna yukarı atılır: .catch(yakala) sonucu tekrar verir, ikinci istek gitmez.
+  let cagrildi = false
+  const n: any = (x: any) => { cagrildi = true; return next(x) }
+  n.origin = next.origin
+  try { return await yonlendirSeviye($, e, n, seviye) } catch (err) { if (cagrildi) throw err; return { deny: RED } }
 }
 
 async function yonlendirSeviye($: any, e: { url: string; init?: HttpInit }, next: any, seviye: Seviye): Promise<any> {
