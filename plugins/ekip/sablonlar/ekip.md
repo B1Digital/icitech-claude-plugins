@@ -15,6 +15,7 @@ Bu dosya projenin ekip kartıdır. Rol ajanları (`.claude/agents/*.md`) işe ba
 - **Veri sorumlusu:** <biz / müşteri (biz veri işleyeniz)>
 - **Ödeme ya da ücretli dış çağrı:** <var/yok; hangileri>
 - **Canlı riski:** <ör. "uygulamayı açmak canlı veritabanına migration uygular" ya da "yerel test veritabanı var">
+- **Yerel model:** bu projede kişisel veri işi yalnız yerel modeli olan üyede Ocak'a (`yerel`) verilir; eklentisi ya da yerel modeli olmayan üyede Ocak çalışmaz, iş kişisel veri olmadan ana oturuma verilir.
 - **Diller:** <kaynak dil ve hedef diller; yoksa "tek dil">
 
 ## Ekip

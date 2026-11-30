@@ -19,9 +19,19 @@ SEVIYE_MODEL = {
     "ekip-ust": "opus", "ekip-orta": "sonnet", "ekip-metin": "sonnet",
     "ekip-ceviri": "sonnet", "ekip-hafif": "haiku", "ekip-yerel": "haiku",
 }
+ROL_SEVIYE = {
+    "pm": "ekip-orta", "cto": "ekip-ust", "guvenlik": "ekip-ust", "pentest": "ekip-orta",
+    "ux": "ekip-metin", "ui-tasarim": "ekip-orta", "qa": "ekip-orta", "finans": "ekip-orta",
+    "satis": "ekip-metin", "pazarlama": "ekip-metin", "destek": "ekip-metin", "ceviri": "ekip-ceviri",
+    "yerel": "ekip-yerel", "veritabani": "ekip-ust", "operasyon": "ekip-orta", "kvkk": "ekip-orta",
+    "yazar": "ekip-metin",
+}
+# yerel: bilerek API'nin tanımadığı model adı; eklenti/yerel model yoksa ajan bulutta çalışmaz, hata verir.
+YEREL_MODEL = "ekip-yerel"
 ZORUNLU = ("name", "description", "tools", "model")
-KANCA = '"$CLAUDE_PROJECT_DIR"/.claude/ekip/yaz-siniri.sh'
-YASAK_SURUM = re.compile(r"\b(claude|gpt|glm|gemini)-", re.IGNORECASE)
+# Kapalıya düşer: betik yoksa ya da sıfır dışı dönerse yazma reddedilir.
+KANCA = """command: 'sh "$CLAUDE_PROJECT_DIR/.claude/ekip/yaz-siniri.sh" || exit 2'"""
+YASAK_SURUM = re.compile(r"claude-|gpt-|glm-|gemini|qwen|(opus|sonnet|haiku)-\d", re.IGNORECASE)
 
 
 def ayir(metin):
@@ -62,19 +72,24 @@ def denetle(yol):
     if alanlar.get("name") and alanlar["name"] != rol:
         hatalar.append(f"name '{alanlar['name']}' dosya adıyla ({rol}) aynı değil")
 
+    name = alanlar.get("name") or rol
     sablon = re.search(r"^Şablon: ekip/([a-z-]+)@\d+\.\d+\.\d+\s*$", govde, re.MULTILINE)
-    katalog_rol = sablon.group(1) if sablon else rol
-    ad = ADLAR.get(katalog_rol)
+    if sablon and sablon.group(1) != name:
+        hatalar.append(f"Şablon satırındaki rol '{sablon.group(1)}', name '{name}' ile aynı değil")
+    ad = ADLAR.get(name)
     aciklama = alanlar.get("description", "")
     if ad is None:
-        hatalar.append(f"bilinmeyen rol: {katalog_rol}")
+        hatalar.append(f"bilinmeyen rol: {name}")
     elif aciklama and not aciklama.startswith(f"{ad} — "):
         hatalar.append(f"description '{ad} — ' ile başlamalı")
     if len(aciklama) > 300:
         hatalar.append(f"description {len(aciklama)} karakter (en çok 300)")
 
     model = alanlar.get("model", "")
-    if model and model not in ("opus", "sonnet", "haiku"):
+    if name == "yerel":
+        if model != YEREL_MODEL:
+            hatalar.append(f"yerel rolünde model '{YEREL_MODEL}' olmalı, '{model}' yazıyor")
+    elif model and model not in ("opus", "sonnet", "haiku"):
         hatalar.append(f"model '{model}' geçersiz (opus, sonnet, haiku)")
 
     govde_satirlari = govde.lstrip("\n").split("\n")
@@ -83,7 +98,9 @@ def denetle(yol):
         hatalar.append("gövdenin 1. satırı 'Seviye: ekip-…' değil")
     elif m.group(1) not in SEVIYE_MODEL:
         hatalar.append(f"bilinmeyen seviye: {m.group(1)}")
-    elif model and SEVIYE_MODEL[m.group(1)] != model:
+    elif name in ROL_SEVIYE and m.group(1) != ROL_SEVIYE[name]:
+        hatalar.append(f"{name} rolünün seviyesi {ROL_SEVIYE[name]} olmalı, '{m.group(1)}' yazıyor")
+    elif name != "yerel" and model and SEVIYE_MODEL[m.group(1)] != model:
         hatalar.append(f"seviye {m.group(1)} için model {SEVIYE_MODEL[m.group(1)]} olmalı, '{model}' yazıyor")
     if len(govde_satirlari) < 2 or not sablon or govde_satirlari[1] != sablon.group(0).rstrip():
         hatalar.append("gövdenin 2. satırı 'Şablon: ekip/<rol>@<sürüm>' değil")
@@ -95,8 +112,8 @@ def denetle(yol):
         hatalar.append(f"belirli model sürüm adı var: '{surum.group(0)}'")
 
     araclar = [a.strip() for a in alanlar.get("tools", "").split(",")]
-    if ("Write" in araclar or "Edit" in araclar) and KANCA not in ham.replace('\\"', '"'):
-        hatalar.append("Write/Edit var ama yaz-siniri.sh kancası yok")
+    if ("Write" in araclar or "Edit" in araclar) and KANCA not in ham:
+        hatalar.append("Write/Edit var ama kapalıya düşen yaz-siniri.sh kancası yok")
     skills = [s for s in alanlar.get("skills", "").split(",") if s.strip()]
     if len(skills) > 2:
         hatalar.append(f"skills: alanında {len(skills)} skill (en çok 2)")
