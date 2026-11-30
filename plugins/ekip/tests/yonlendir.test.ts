@@ -1,0 +1,138 @@
+import { expect, test } from 'claude-code/testing'
+
+const MSJ = 'https://api.anthropic.com/v1/messages?beta=true'
+const RED = "Bu makinede yerel model yok ya da kapalı; kişisel veri içeren işi Ocak'a verme."
+const AYAR = { proxy: { url: 'http://127.0.0.1:8317', key: 'test-anahtar' }, yerel: { url: 'http://127.0.0.1:1234' }, seviyeler: { 'ekip-metin': 'glm-5.4', 'ekip-ust': '', 'ekip-yerel': 'qwen-yerel' } }
+const res = (status: number, text = '') => ({ status, ok: status >= 200 && status < 300, headers: {}, text })
+const liste = (...ids: string[]) => res(200, JSON.stringify({ data: ids.map((id) => ({ id })) }))
+const govde = (system: unknown, messages: unknown = [{ role: 'user', content: 'x' }]) => JSON.stringify({ model: 'claude-sonnet-5-5', system, messages })
+
+import { yonlendir, seviyeBul, _onbellekSifirla } from '../hooks/yonlendir'
+
+// Motorun model isteği testten çıkarılamaz ($.http.fetch'i test çağıramaz); kanca doğrudan, sahte $ ve next ile sınanır.
+function kur(o: { ayar?: string | Error; models?: () => any; reply?: () => any } = {}) {
+  _onbellekSifirla()
+  const gorulen: { url: string; init?: any }[] = []
+  const durum: string[] = []
+  const $: any = {
+    env: { get: async () => '/home/t' },
+    fs: { read: async () => { if (o.ayar instanceof Error) throw o.ayar; return o.ayar ?? JSON.stringify(AYAR) } },
+    http: { fetch: async (url: string, init?: any) => { gorulen.push({ url, init }); return (o.models ?? (() => liste('glm-5.4', 'qwen-yerel')))() } },
+    ui: { status: (t: string) => { durum.push(t) } },
+  }
+  const next: any = async (e: any) => { gorulen.push(e); return (o.reply ?? (() => res(200, 'ok')))() }
+  next.origin = { plugin: 'engine' }
+  return { $, next, gorulen, durum }
+}
+const mesajlar = (g: { url: string; init?: any }[]) => g.filter((x) => x.url.includes('/v1/messages'))
+async function gonder(k: ReturnType<typeof kur>, system: unknown, messages?: unknown) {
+  return yonlendir(k.$, { url: MSJ, init: { method: 'POST', headers: { authorization: 'Bearer x', 'x-api-key': 'k', 'content-encoding': 'gzip', 'anthropic-version': '1' }, body: govde(system, messages) } }, k.next)
+}
+
+test('isaretsiz istek dokunulmaz', async () => {
+  const k = kur()
+  await gonder(k, 'Sen bir ajansın.')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  expect(k.gorulen.length).toBe(1)
+})
+
+test('mesajdaki isaret yonlendirmez', async () => {
+  const k = kur()
+  await gonder(k, 'Sen bir ajansın.', [{ role: 'user', content: 'Seviye: ekip-metin' }])
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  expect(k.gorulen.length).toBe(1)
+})
+
+test('seviyeBul yalniz satir basi ve bilinen seviye', () => {
+  expect(seviyeBul('a\nSeviye: ekip-metin\nb')).toBe('ekip-metin')
+  expect(seviyeBul([{ type: 'text', text: 'x' }, { type: 'text', text: 'Seviye: ekip-yerel' }])).toBe('ekip-yerel')
+  expect(seviyeBul('bir Seviye: ekip-metin')).toBeUndefined()
+  expect(seviyeBul('Seviye: ekip-bilinmeyen')).toBeUndefined()
+  expect(seviyeBul(undefined)).toBeUndefined()
+})
+
+test('baska origin dokunulmaz', async () => {
+  const k = kur()
+  k.next.origin = { plugin: 'baska' }
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+})
+
+test('metin seviyesi proxyye gider', async () => {
+  const k = kur()
+  await gonder(k, [{ type: 'text', text: 'Seviye: ekip-metin\nŞablon: ekip/x@0.1.0' }])
+  const m = mesajlar(k.gorulen)
+  expect(m.map((x) => x.url)).toEqual(['http://127.0.0.1:8317/v1/messages?beta=true'])
+  const h = m[0]!.init.headers
+  expect(h['x-api-key']).toBe('test-anahtar')
+  expect(h.authorization).toBeUndefined()
+  expect(h['content-encoding']).toBeUndefined()
+  expect(h['anthropic-version']).toBe('1')
+  expect(JSON.parse(m[0]!.init.body).model).toBe('glm-5.4')
+  expect('compress' in m[0]!.init && m[0]!.init.compress !== undefined).toBe(false)
+  expect(k.durum).toEqual(['ekip: ekip-metin → glm-5.4'])
+})
+
+test('claude hedefi yalniz gecer', async () => {
+  const k = kur()
+  await gonder(k, 'Seviye: ekip-ust')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  expect(k.gorulen.length).toBe(1)
+})
+
+test('ayar yok ya da bozuk', async () => {
+  for (const ayar of [new Error('ENOENT'), '{bozuk']) {
+    const k = kur({ ayar })
+    await gonder(k, 'Seviye: ekip-metin')
+    expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  }
+})
+
+test('proxy kapali ise claude yedegi', async () => {
+  const k = kur({ models: () => { throw new Error('ECONNREFUSED') } })
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  expect(k.durum).toEqual(['ekip: glm-5.4 hazır değil, Claude yedeği'])
+})
+
+test('model listede yoksa claude yedegi', async () => {
+  const k = kur({ models: () => liste('baska-model') })
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+})
+
+test('model listesi onbellekte', async () => {
+  const k = kur()
+  await gonder(k, 'Seviye: ekip-metin')
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(k.gorulen.filter((x) => x.url.includes('/v1/models')).length).toBe(1)
+  expect(mesajlar(k.gorulen).length).toBe(2)
+})
+
+test('istek surerken 5xx motora aynen doner', async () => {
+  const k = kur({ reply: () => res(529, 'asiri yuk') })
+  const r: any = await gonder(k, 'Seviye: ekip-metin')
+  expect(r.status).toBe(529)
+  expect(mesajlar(k.gorulen).length).toBe(1)
+})
+
+test('yerel eslemesiz reddedilir', async () => {
+  const k = kur({ ayar: JSON.stringify({ ...AYAR, seviyeler: {} }) })
+  expect(await gonder(k, 'Seviye: ekip-yerel')).toEqual({ deny: RED })
+  expect(mesajlar(k.gorulen).length).toBe(0)
+})
+
+test('yerel proxy hatasinda reddedilir', async () => {
+  const k = kur({ models: () => { throw new Error('ECONNREFUSED') } })
+  expect(await gonder(k, 'Seviye: ekip-yerel')).toEqual({ deny: RED })
+  expect(mesajlar(k.gorulen).length).toBe(0)
+})
+
+test('yerel seviye yerel adrese anahtarsiz gider', async () => {
+  const k = kur()
+  await gonder(k, 'Seviye: ekip-yerel')
+  const m = mesajlar(k.gorulen)
+  expect(m.map((x) => x.url)).toEqual(['http://127.0.0.1:1234/v1/messages?beta=true'])
+  expect(m[0]!.init.headers['x-api-key']).toBeUndefined()
+  expect(k.gorulen.find((x) => x.url.includes('/v1/models'))!.url).toBe('http://127.0.0.1:1234/v1/models')
+})

@@ -1,0 +1,1 @@
+{ "name": "ekip", "version": "0.1.0", "author": { "name": "icitech team" }, "description": "Ekip rol ajanlarının model isteğini kişinin ayarına göre yönlendirir (Seviye: ekip-... işareti)", "dependencies": ["superpowers"] }
