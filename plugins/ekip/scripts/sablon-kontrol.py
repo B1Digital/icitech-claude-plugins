@@ -25,7 +25,7 @@ SEVIYE_MODEL = {
     "ekip-ceviri": "sonnet", "ekip-hafif": "haiku", "ekip-yerel": YEREL_MODEL,  # yerelde Claude yedeği yok (R9)
 }
 ROL_SEVIYE = {
-    "pm": "ekip-orta", "cto": "ekip-ust", "guvenlik": "ekip-ust", "pentest": "ekip-orta",
+    "pm": "ekip-ust", "cto": "ekip-ust", "guvenlik": "ekip-ust", "pentest": "ekip-orta",
     "ux": "ekip-metin", "ui-tasarim": "ekip-orta", "qa": "ekip-orta", "finans": "ekip-orta",
     "satis": "ekip-metin", "pazarlama": "ekip-metin", "destek": "ekip-metin", "ceviri": "ekip-ceviri",
     "yerel": "ekip-yerel", "veritabani": "ekip-ust", "operasyon": "ekip-orta", "kvkk": "ekip-orta",

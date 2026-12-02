@@ -68,7 +68,7 @@ bekle_proje() { # <kök> <beklenen çıkış> <çıktıda geçmesi gereken metin
   elif [ -n "$cikti" ]; then echo "FAIL [$1]: çıktı boş olmalı: $cikti"; hata=1; fi
 }
 proje() { # <kök> <betik: x | -x | yok>
-  sablon "$1/.claude/agents" lunera-pm lunera-pm Ece sonnet ekip-orta pm "Read, Write" "$KANCA"
+  sablon "$1/.claude/agents" lunera-pm lunera-pm Ece opus ekip-ust pm "Read, Write" "$KANCA"
   printf -- '---\nname: kod-yazar\ndescription: ekip dışı ajan\ntools: Read\nmodel: claude-x-1\n---\nSerbest metin.\n' > "$T/$1/.claude/agents/kod-yazar.md"
   [ "$2" = yok ] && return
   mkdir -p "$T/$1/.claude/ekip"; cp sablonlar/yaz-siniri.sh "$T/$1/.claude/ekip/"; chmod "$2" "$T/$1/.claude/ekip/yaz-siniri.sh"
@@ -79,7 +79,7 @@ proje p-betikyok yok
 bekle_proje p-betikyok 1 "yaz-siniri.sh"
 proje p-calismaz -x
 bekle_proje p-calismaz 1 "yaz-siniri.sh"
-sablon p-yanlis/.claude/agents lunera-pm lunera-pm Kaan sonnet ekip-orta pm "Read" ""
+sablon p-yanlis/.claude/agents lunera-pm lunera-pm Kaan opus ekip-ust pm "Read" ""
 mkdir -p "$T/p-yanlis/.claude/ekip"; cp sablonlar/yaz-siniri.sh "$T/p-yanlis/.claude/ekip/"; chmod +x "$T/p-yanlis/.claude/ekip/yaz-siniri.sh"
 bekle_proje p-yanlis 1 "Ece"
 
