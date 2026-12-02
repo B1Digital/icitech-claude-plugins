@@ -150,6 +150,13 @@ test('(b2) ekip.son yoksa ayarlar eşlemesi "(eşleme)" notuyla', async ($, on) 
   await ui.unmount()
 })
 
+test('(b3) eşleme aday listesiyse ilk aday "(eşleme)" notuyla', async ($, on) => {
+  ekipOrtami(on, { ayar: JSON.stringify({ seviyeler: { 'ekip-ust': ['opus', 3, 'gpt-6', 'grok-4.7'] } }) })
+  const ui = await kart($)
+  expect(await var_(ui, /ekip-ust → gpt-6 \(eşleme\)/)).toBe('var')
+  await ui.unmount()
+})
+
 test('(c) ekip yoksa kart değişmez', async ($, on) => {
   ekipOrtami(on, { dosyaYok: true })
   const ui = await kart($)

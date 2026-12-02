@@ -117,10 +117,10 @@ python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert "proxy" not 
 echo '{bozuk' > "$H2/.claude/ekip/ayarlar.json"
 HOME="$H2" python3 "$K" yaz --seviyeler '{}' >/dev/null 2>&1 && { echo "FAIL ekip-kur: bozuk dosyanın üzerine yazdı"; hata=1; }
 grep -q '{bozuk' "$H2/.claude/ekip/ayarlar.json" || { echo "FAIL ekip-kur: bozuk dosya değişti"; hata=1; }
-# I2: claude*, image, embed ve anthropic modelleri önerilmez
+# I2: claude*, image, video, ses (tts/voice), embed ve anthropic modelleri önerilmez
 python3 -c 'import importlib.util as u,sys; s=u.spec_from_file_location("k",sys.argv[1]); m=u.module_from_spec(s); s.loader.exec_module(m)
-g=m.grupla([{"id":"claude-x","owned_by":"openai"},{"id":"a-image-1","owned_by":"google"},{"id":"text-embed-3","owned_by":"openai"},{"id":"z","owned_by":"anthropic"},{"id":"glm-x","owned_by":"zai"},{"id":"gpt-x","owned_by":"openai"}])
-assert g=={"zai":["glm-x"],"openai":["gpt-x"]}, g' "$K" || { echo "FAIL ekip-kur: model süzgeci"; hata=1; }
+g=m.grupla([{"id":"claude-x","owned_by":"openai"},{"id":"a-image-1","owned_by":"google"},{"id":"text-embed-3","owned_by":"openai"},{"id":"z","owned_by":"anthropic"},{"id":"glm-x","owned_by":"zai"},{"id":"gpt-x","owned_by":"openai"},{"id":"grok-imagine-video-1.5","owned_by":"xai"},{"id":"grok-tts","owned_by":"xai"},{"id":"grok-voice-tts-1.0","owned_by":"xai"},{"id":"grok-4.7","owned_by":"xai"}])
+assert g=={"zai":["glm-x"],"openai":["gpt-x"],"xai":["grok-4.7"]}, g' "$K" || { echo "FAIL ekip-kur: model süzgeci"; hata=1; }
 # Yerel adres yalnız bu makine olabilir (kişisel veri dışarı çıkmasın)
 H3="$T/home3"
 cikti=$(HOME="$H3" python3 "$K" yaz --seviyeler '{}' --yerel-url http://10.0.0.5:1234 2>&1) && { echo "FAIL ekip-kur: uzak yerel adres kabul edildi"; hata=1; }
@@ -133,6 +133,10 @@ done
 cikti=$(HOME="$H3" python3 "$K" yaz --seviyeler '{"ekip-metin":"sonnet","ekip-ust":"Claude-Opus-x","ekip-orta":"glm-x"}' 2>&1) || { echo "FAIL ekip-kur: claude eşlemesi hata verdi: $cikti"; hata=1; }
 echo "$cikti" | grep -q "uyarı: ekip-metin" || { echo "FAIL ekip-kur: claude eşlemesi uyarılmadı: $cikti"; hata=1; }
 python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["seviyeler"]=={"ekip-orta":"glm-x"}, j' "$H3/.claude/ekip/ayarlar.json" || { echo "FAIL ekip-kur: claude eşlemesi silinmedi"; hata=1; }
+# Aday listesi: sıra korunur, Claude ve boş atılır; tek kalan düz metin olur, hiç kalmayan seviye silinir
+cikti=$(HOME="$H3" python3 "$K" yaz --seviyeler '{"ekip-metin":["gpt-x","opus","grok-x",""],"ekip-hafif":["flash-x","sonnet"],"ekip-ust":["opus"]}' 2>&1) || { echo "FAIL ekip-kur: aday listesi reddedildi: $cikti"; hata=1; }
+python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["seviyeler"]=={"ekip-metin":["gpt-x","grok-x"],"ekip-hafif":"flash-x"}, j' "$H3/.claude/ekip/ayarlar.json" || { echo "FAIL ekip-kur: aday listesi yanlış yazıldı"; hata=1; }
+HOME="$H3" python3 "$K" yaz --seviyeler '{"ekip-metin":["gpt-x",3]}' >/dev/null 2>&1 && { echo "FAIL ekip-kur: metin olmayan aday kabul edildi"; hata=1; }
 python3 -c 'import importlib.util as u,sys; s=u.spec_from_file_location("k",sys.argv[1]); m=u.module_from_spec(s); s.loader.exec_module(m)
 assert [m.uygun(x) for x in ("opus","Sonnet","eu.Claude-x","glm-x","haiku-like")]==[False,False,False,True,True]' "$K" || { echo "FAIL ekip-kur: uygun() Claude kuralı"; hata=1; }
 J="$H/.claude/projects/-p-proje-x"; mkdir -p "$J"

@@ -2,7 +2,7 @@
 """/ekip-kur yardımcısı. Proxy anahtarı hiçbir çıktıda görünmez (maskelenir).
 
   ekip-kur.py kesif                 ayarları, EasyCLIProxyAPI ayarını, proxy ve yerel model listesini JSON basar
-  ekip-kur.py yaz --seviyeler JSON [--proxy ayar|cpa|yok] [--yerel-url URL|yok] [--kuru]
+  ekip-kur.py yaz --seviyeler JSON (değer: model ya da sıralı aday listesi) [--proxy ayar|cpa|yok] [--yerel-url URL|yok] [--kuru]
                                     ~/.claude/ekip/ayarlar.json yazar (izin 600); --kuru yalnız gösterir.
                                     --seviyeler eşlemenin TAMAMIdır (eskisinin yerine geçer). --proxy ayar (varsayılan)
                                     yalnız mevcut dosyadaki proxy'yi korur; cpa ayarı yalnız --proxy cpa ile alınır.
@@ -120,9 +120,9 @@ def bu_makine(url):
 
 
 def uygun(mid):
-    """Önerilecek model mi: Claude kişinin kendi Claude Code'undan gider (proxy'den asla); görsel/embedding modeli sohbet yapmaz."""
+    """Önerilecek model mi: Claude kişinin kendi Claude Code'undan gider (proxy'den asla); görsel/video/ses/embedding modeli sohbet yapmaz."""
     k = (mid or "").lower()
-    return bool(k) and not claude_mu(k) and "image" not in k and "embed" not in k
+    return bool(k) and not claude_mu(k) and not any(x in k for x in ("image", "video", "tts", "voice", "embed"))
 
 
 def grupla(data):
@@ -173,7 +173,8 @@ def yaz(args):
     except ValueError:
         print("--seviyeler geçerli JSON değil", file=sys.stderr)
         return 2
-    if not isinstance(seviyeler, dict) or any(k not in SEVIYELER or not isinstance(v, str) for k, v in seviyeler.items()):
+    metin_mi = lambda v: isinstance(v, str) or (isinstance(v, list) and all(isinstance(x, str) for x in v))
+    if not isinstance(seviyeler, dict) or any(k not in SEVIYELER or not metin_mi(v) for k, v in seviyeler.items()):
         print(f"--seviyeler yalnız şu anahtarları alır: {', '.join(SEVIYELER)}", file=sys.stderr)
         return 2
     eski = ayar_oku()
@@ -199,10 +200,15 @@ def yaz(args):
             print(f"Yerel model adresi bu makine olmalı (127.0.0.1, localhost ya da [::1]); '{yurl}' değil. Kişisel veri makineden çıkmasın diye yazmıyorum.", file=sys.stderr)
             return 2
         yeni["yerel"] = {"url": yurl}
+    yeni["seviyeler"] = {}  # tam eşleme yerine geçer; boş/eksik = Claude yedeği
     for k, v in seviyeler.items():
-        if v and claude_mu(v):
-            print(f"uyarı: {k} için '{v}' bir Claude modeli; Claude zaten yedektir, bu seviye boş bırakıldı.", file=sys.stderr)
-    yeni["seviyeler"] = {k: v for k, v in seviyeler.items() if v and not claude_mu(v)}  # tam eşleme yerine geçer; boş/eksik = Claude yedeği
+        adaylar = [x for x in ([v] if isinstance(v, str) else v) if x]  # sıralı: yönlendirici proxy'de ilk bulunanı seçer
+        for x in adaylar:
+            if claude_mu(x):
+                print(f"uyarı: {k} için '{x}' bir Claude modeli; Claude zaten yedektir, listeden çıkarıldı.", file=sys.stderr)
+        adaylar = [x for x in adaylar if not claude_mu(x)]
+        if adaylar:
+            yeni["seviyeler"][k] = adaylar[0] if len(adaylar) == 1 else adaylar
     gorunen = json.loads(json.dumps(yeni))
     if "proxy" in gorunen:
         gorunen["proxy"]["key"] = maskele(gorunen["proxy"]["key"])

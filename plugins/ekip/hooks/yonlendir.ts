@@ -5,7 +5,8 @@ export type { Seviye }
 export type Ayarlar = {
   proxy?: { url: string; key: string }
   yerel?: { url: string }
-  seviyeler?: Partial<Record<Seviye, string>>
+  // Tek model ya da sıralı aday listesi: proxy'de ilk bulunan seçilir.
+  seviyeler?: Partial<Record<Seviye, string | string[]>>
 }
 
 const ISARET = /^Seviye: (ekip-(?:ust|orta|metin|ceviri|hafif|yerel))\s*$/m
@@ -86,16 +87,21 @@ async function yonlendirSeviye($: any, e: { url: string; init?: HttpInit }, next
   const j = JSON.parse(e.init!.body as string)
   const ayar = await ayarOku($)
   const yerel = seviye === 'ekip-yerel'
-  const hedef = ayar.seviyeler?.[seviye] ?? ''
+  const eslenen = ayar.seviyeler?.[seviye]
+  const adaylar = (Array.isArray(eslenen) ? eslenen : [eslenen]).filter((m): m is string => typeof m === 'string' && !!m && !claudeMu(m))
   const taban = (yerel ? ayar.yerel?.url : ayar.proxy?.url)?.replace(/\/+$/, '')
   const key = yerel ? undefined : ayar.proxy?.key
   // Eşleme boş ya da Claude (claudeMu): istek bilerek Claude'a gider, yedek sayılmaz, ekip.son yazılmaz (yerelde red yazılır).
-  if (!hedef || claudeMu(hedef)) return yerel ? (await bildir($, seviye, hedef, 'red'), { deny: RED }) : next(e)
-  // P0: aynı hook'ta next ikinci kez çağrılamaz; yedek kararı yönlendirmeden önce verilir.
-  if (!taban || (yerel && !buMakine(taban)) || (!yerel && !key) || !(await hedefHazir($, taban, hedef, key))) {
-    if (yerel) { await bildir($, seviye, hedef, 'red'); return { deny: RED } }
+  if (!adaylar.length) return yerel ? (await bildir($, seviye, typeof eslenen === 'string' ? eslenen : '', 'red'), { deny: RED }) : next(e)
+  // P0: aynı hook'ta next ikinci kez çağrılamaz; yedek kararı yönlendirmeden önce verilir. Liste önbellekte, adaylar tek istekle sınanır.
+  let hedef: string | undefined
+  if (taban && (!yerel || buMakine(taban)) && (yerel || key)) {
+    for (const m of adaylar) if (await hedefHazir($, taban, m, key)) { hedef = m; break }
+  }
+  if (!hedef) {
+    if (yerel) { await bildir($, seviye, adaylar[0]!, 'red'); return { deny: RED } }
     await bildir($, seviye, String(j.model ?? ''), 'claude-yedek')
-    $.ui.status(`ekip: ${hedef} hazır değil, Claude yedeği`)
+    $.ui.status(`ekip: ${adaylar.join(', ')} hazır değil, Claude yedeği`)
     return next(e)
   }
 

@@ -29,7 +29,7 @@ export type Run = {
   ad: string | null
   /** Its level, `ekip-ust` …; null for any other agent. */
   seviye: string | null
-  /** The model ~/.claude/ekip/ayarlar.json maps that level to, read at spawn; null when none. */
+  /** The model ~/.claude/ekip/ayarlar.json maps that level to (for a candidate list, the first non-Claude one), read at spawn; null when none. */
   eslenen: string | null
   /** Model requests the agent made. */
   istek: number

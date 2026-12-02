@@ -27,7 +27,7 @@ Sonra ekip:
 
 Hiçbiri şart değil. Hiçbirini kurmazsan bütün roller Claude ile çalışır.
 
-- **Proxy** (ör. EasyCLIProxyAPI): Claude dışındaki modelleri (GPT, GLM, Gemini) tek adresten verir. `/ekip-kur` çalışan proxy'yi kendisi bulur.
+- **Proxy** (ör. EasyCLIProxyAPI): Claude dışındaki modelleri (GPT, GLM, Gemini, Grok) tek adresten verir. `/ekip-kur` çalışan proxy'yi kendisi bulur.
 - **Yerel model** (ör. LM Studio): Ocak için. Kişisel veri makineden çıkmaz. Modeli **en az 32K bağlamla** yükle. Sunucu Anthropic biçimini (`/v1/messages`) konuşmalı ve bu makinede olmalı (`127.0.0.1` ya da `localhost`); başka adres reddedilir.
 
 ## /ekip-kur
@@ -93,6 +93,8 @@ Ocak'ın yedeği Claude **değildir**: kişisel veri Claude'a gitmesin diye. Ekl
   "seviyeler": { "ekip-metin": "<model adı>", "ekip-yerel": "<yerel model adı>" }
 }
 ```
+
+Bir seviyeye tek model ya da sıralı aday listesi yazılabilir (`"ekip-metin": ["gpt-…", "grok-…"]`). İstek anında proxy'de ilk bulunan aday kullanılır. Hiçbiri yoksa Claude yedeği çalışır. Böylece ekipte herkes kendi proxy'sinde olan modelle çalışır.
 
 Dosya kişiseldir, **repoya girmez**. Dosya 600 izniyle yazılır; anahtar ekranda hep maskelenir.
 

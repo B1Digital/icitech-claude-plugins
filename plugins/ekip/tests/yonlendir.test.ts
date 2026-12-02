@@ -267,3 +267,39 @@ test('adres sonundaki egik cizgi atilir', async () => {
     'http://127.0.0.1:1234/v1/models', 'http://127.0.0.1:1234/v1/messages?beta=true',
   ])
 })
+
+test('aday listesinde proxyde ilk bulunan secilir', async () => {
+  const k = kur({ ayar: JSON.stringify({ ...AYAR, seviyeler: { 'ekip-metin': ['gpt-yok', 'claude-x', 'grok-4.7', 'glm-5.4'] } }), models: () => liste('glm-5.4', 'grok-4.7') })
+  await gonder(k, 'Seviye: ekip-metin')
+  const m = mesajlar(k.gorulen)
+  expect(m.map((x) => x.url)).toEqual(['http://127.0.0.1:8317/v1/messages?beta=true'])
+  expect(JSON.parse(m[0]!.init.body).model).toBe('grok-4.7')
+  expect(k.durum).toEqual(['ekip: ekip-metin → grok-4.7'])
+})
+
+test('aday listesinde hicbiri yoksa claude yedegi', async () => {
+  const k = kur({ ayar: JSON.stringify({ ...AYAR, seviyeler: { 'ekip-metin': ['gpt-yok', 'grok-yok'] } }), models: () => liste('glm-5.4') })
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  expect(k.durum).toEqual(['ekip: gpt-yok, grok-yok hazır değil, Claude yedeği'])
+})
+
+test('yerel aday listesinde bulunan secilir, yalniz claude listesi reddedilir', async () => {
+  const k = kur({ ayar: JSON.stringify({ ...AYAR, seviyeler: { 'ekip-yerel': ['yok-yerel', 'qwen-yerel'] } }) })
+  await gonder(k, 'Seviye: ekip-yerel')
+  const m = mesajlar(k.gorulen)
+  expect(m.map((x) => x.url)).toEqual(['http://127.0.0.1:1234/v1/messages?beta=true'])
+  expect(JSON.parse(m[0]!.init.body).model).toBe('qwen-yerel')
+  for (const liste_ of [['opus', 'claude-x'], []]) {
+    const r = kur({ ayar: JSON.stringify({ ...AYAR, seviyeler: { 'ekip-yerel': liste_ } }) })
+    expect(await gonder(r, 'Seviye: ekip-yerel')).toEqual({ deny: RED })
+    expect(mesajlar(r.gorulen)).toEqual([])
+  }
+})
+
+test('proxy seviyesinde bos liste bilerek claudea gider', async () => {
+  const k = kur({ ayar: JSON.stringify({ ...AYAR, seviyeler: { 'ekip-metin': [] } }) })
+  await gonder(k, 'Seviye: ekip-metin')
+  expect(mesajlar(k.gorulen).map((x) => x.url)).toEqual([MSJ])
+  expect(k.durum).toEqual([])
+})

@@ -55,20 +55,21 @@ Sinyal yoksa rolü önerme. Her önerilen rol için **tek satır gerekçe** yaz 
 
 - Kaynak `cpa` ise (ayar dosyası yok, EasyCLIProxyAPI ayarı bulundu): "Bulunan proxy ayarı bu: `<url>`, anahtar `<maskeli>`. Kullanayım mı?" diye sor. Hayırsa proxy'siz devam et (`--proxy yok`).
 - Proxy yok ya da kapalıysa: "Proxy yok; bütün seviyeler Claude ile çalışır" de. Bu normaldir, hiçbir şey kurdurma.
-- **Aile kuralları** (sürüm numarası yazma; canlı listeden o ailenin en yeni sürümünü öner):
+- **Aile kuralları** (sürüm numarası yazma; canlı listeden seç). Her seviyeye **sıralı aday listesi** öner: yönlendirici istek anında proxy'de ilk bulunan adayı kullanır, hiçbiri yoksa Claude yedeği. Listeye yalnız bu kişinin proxy'sinde olan modelleri koy; ailesi olmayanı atla. Her aileden en yeni sürümü al, gerekirse bir alt sürümü de ekle:
   - `ekip-ust`, `ekip-orta` → Claude: boş bırak.
-  - `ekip-metin` → Codex/GPT ailesi ya da GLM ailesi.
-  - `ekip-ceviri` → Gemini ailesi (güçlü sürüm).
-  - `ekip-hafif` → hızlı Gemini / Flash ailesi.
+  - **Grok (her seviyede):** yalnız genel sohbet modeli; adında `build`, `composer`, `multi-agent` ya da `non-reasoning` geçeni önerme.
+  - `ekip-metin` → GPT/Codex → GLM → Grok.
+  - `ekip-ceviri` → Gemini'nin güçlü sürümleri, güçlüden zayıfa (ör. `neon` → `hydrogen` → `carbon`). Grok önerme.
+  - `ekip-hafif` → hızlı Gemini / Flash → hızlı Grok (`mini` / `fast` adlı sohbet modeli).
   - `ekip-yerel` → yalnız yerel sunucunun modelleri (proxy'deki model asla). Yerel sunucu yoksa "bu makinede yok", boş bırak.
-- Listede uygun model yoksa o seviyeyi boş bırak (Claude yedeği). Embedding modellerini önerme.
+- Listede uygun model yoksa o seviyeyi boş bırak (Claude yedeği). Embedding, görsel, video ve ses (tts/voice) modellerini önerme.
 - **Yerel bağlam:** seçilen yerel modelin `baglam.yuklu` değeri 32768'den küçükse uyar ("yüklü bağlam X; LM Studio'da en az 32K ile yükleyin"). `baglam` "doğrulanamadı" ya da `yuklu` boşsa "bağlam doğrulanamadı, yüklerken en az 32K seçin" de.
-- **Yeniden çalıştırmada:** mevcut eşlemedeki her modelin listede olup olmadığına bak. Yoksa "`<model>` artık listede yok" de; aynı ailede daha yeni sürüm varsa öner.
+- **Yeniden çalıştırmada:** mevcut eşlemedeki her adayın listede olup olmadığına bak. Yoksa "`<model>` artık listede yok" de; aynı ailede daha yeni sürüm varsa öner.
 
-Öneriyi tablo olarak göster (seviye → model / "Claude"), kullanıcı onaylasın ya da değiştirsin. `--seviyeler` eşlemenin **tamamıdır** (eskisinin yerine geçer): değişmeyen seviyeleri de geçir; boş ya da eksik seviye = Claude. `--proxy`: mevcut dosyadaki proxy'yi korumak için `ayar`, kullanıcı bulunan EasyCLIProxyAPI ayarına "evet" dediyse `cpa`, proxy'siz `yok`. Ayar dosyası bozuksa betik yazmayı reddeder; kullanıcıya düzeltmesini ya da silmesini söyle. Önce kuru çalıştır, çıktıyı göster, onay al, sonra yaz:
+Öneriyi tablo olarak göster (seviye → aday listesi / "Claude" → bu seviyeyi kullanan, projede kurulu roller; rolü ajan dosyasındaki `Seviye:` satırından oku). Böylece kişi bir modeli seçince hangi rollerin etkileneceğini görür. Kullanıcı onaylasın ya da değiştirsin. `--seviyeler` eşlemenin **tamamıdır** (eskisinin yerine geçer): değişmeyen seviyeleri de geçir; boş ya da eksik seviye = Claude. `--proxy`: mevcut dosyadaki proxy'yi korumak için `ayar`, kullanıcı bulunan EasyCLIProxyAPI ayarına "evet" dediyse `cpa`, proxy'siz `yok`. Ayar dosyası bozuksa betik yazmayı reddeder; kullanıcıya düzeltmesini ya da silmesini söyle. Önce kuru çalıştır, çıktıyı göster, onay al, sonra yaz:
 
 ```
-python3 "$E/skills/ekip-kur/ekip-kur.py" yaz --seviyeler '{"ekip-metin":"…","ekip-ceviri":"…","ekip-hafif":"…","ekip-yerel":"…"}' --proxy ayar|cpa|yok --yerel-url <url|yok> --kuru
+python3 "$E/skills/ekip-kur/ekip-kur.py" yaz --seviyeler '{"ekip-metin":["…","…"],"ekip-ceviri":["…","…"],"ekip-hafif":["…"],"ekip-yerel":"…"}' --proxy ayar|cpa|yok --yerel-url <url|yok> --kuru
 ```
 
 Betik dosyayı 600 izniyle yazar, anahtarı çıktıda maskeler. Dosyayı başka yolla yazma.

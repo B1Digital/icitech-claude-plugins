@@ -41,7 +41,9 @@ const ekipAjan = async ($: EngineInterface, type: string, cwd: string | undefine
     let eslenen: string | null = null
     try {
       const ayar = JSON.parse(await $.fs.read(`${await $.env.get('HOME')}/.claude/ekip/ayarlar.json`))
-      const m = ayar?.seviyeler?.[seviye]
+      // A list is ordered candidates; ekip skips Claude and picks the first the proxy has, so the first usable one stands in until ekip.son says.
+      const s = ayar?.seviyeler?.[seviye]
+      const m = Array.isArray(s) ? s.find((x: unknown) => typeof x === 'string' && x && !claudeMu(x)) : s
       eslenen = typeof m === 'string' && m ? m : null
     } catch {}
     return { ad, seviye, eslenen }

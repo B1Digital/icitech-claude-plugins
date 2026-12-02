@@ -102,6 +102,7 @@ Seviye adları sabittir. Kişi yalnız sağ tarafı, yani hangi modele bağland�
 ### Seçenekli kaynaklar ve güncel model adları (kullanıcı kararı)
 
 - **Hiçbir kaynak zorunlu değil.** Proxy, LM Studio ve tek tek sağlayıcılar (Codex, GLM, Gemini) her makinede bulunmayabilir. Kişinin tablosunda her seviye ya bir modele bağlıdır ya da boş bırakılır. Boş seviye Claude yedeğiyle çalışır; yalnız `ekip-yerel` boşsa iş durur.
+- **Sıralı aday listesi (2026-12-02).** Bir seviyeye tek model yerine sıralı liste yazılabilir. İstek anında proxy'de (yerelde yerel sunucuda) ilk bulunan aday kullanılır; hiçbiri yoksa Claude yedeği (`ekip-yerel`'de red). Böylece aynı öneri farklı modelleri olan ekip üyelerinde de çalışır (ör. GPT'si olmayanda Grok).
 - **Yerel model isteğe bağlı.** `/ekip-kur` LM Studio'ya ya da başka bir yerel sunucuya ulaşamazsa `ekip-yerel` için "bu makinede yok" yazar ve hiçbir şey kurdurmaz. **Karar (Selim, en basit güvenli yol):** Proje Ocak'ı işe almışsa, yerel modeli olmayan üyede Ocak hiç çalışmaz. Mod isteği reddeder: "Bu makinede yerel model yok; kişisel veri içermeyen işi ana oturuma ver." Ocak'ın kişisel veri içermeyen işlerini (log özeti, JSON kontrolü) o üyede ana oturum ya da `ekip-hafif` rolleri yapar.
 - **Model adları sabit yazılmaz.**
   - Claude yedekleri ajan dosyasına takma adla yazılır: `opus`, `sonnet`, `haiku`. Claude Code bunları her zaman güncel sürüme çözer; yeni Claude modeli çıkınca dosya değişmez.
