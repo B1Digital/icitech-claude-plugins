@@ -71,8 +71,8 @@ Her rol bir seviyeye bağlıdır. Seviye boşsa ya da model kapalıysa Claude ye
 
 | Seviye | Ne için | Claude yedeği | Roller |
 |---|---|---|---|
-| `ekip-ust` | En zor işler: karar, güvenlik, veri kaybı riski | opus | Kaan, Bora, Volkan |
-| `ekip-orta` | Dikkatli inceleme ve planlama | sonnet | Ece, Ada, Nur, Gül, Toprak, Fırat, Hande |
+| `ekip-ust` | En zor işler: karar, güvenlik, veri kaybı riski | opus | Ece, Kaan, Bora, Volkan |
+| `ekip-orta` | Dikkatli inceleme ve planlama | sonnet | Ada, Nur, Gül, Toprak, Fırat, Hande |
 | `ekip-metin` | Metin ağırlıklı işler | sonnet | Ela, Umut, Ilgaz, Defne, Yeşim |
 | `ekip-ceviri` | Çeviri | sonnet | Cem |
 | `ekip-hafif` | Hızlı ve ucuz mekanik işler | haiku | (şimdilik rol yok) |
