@@ -88,6 +88,16 @@ target, and moves plugin registration in `AppDelegate.swift` to
 a window, method channels or registrar, move that code as the Flutter guide
 says (https://flutter.dev/to/uiscene-migration) before building.
 
+**Privacy manifest tracking keys (ITMS-91064).** In
+`ios/Runner/PrivacyInfo.xcprivacy`, `NSPrivacyTracking` must agree with
+`NSPrivacyTrackingDomains`: empty list → `false`, non-empty list → `true`.
+`true` with an empty list uploads fine, shows `VALID`, then turns the version
+into **Invalid Binary** when it is submitted for review (Tidyland, Flockle,
+Embergeist, 2026-12). AdMob/ATT alone is not a reason for `true`: the ad SDKs
+carry their own manifests. Fix with
+`plutil -replace NSPrivacyTracking -bool NO ios/Runner/PrivacyInfo.xcprivacy`.
+The `ici_beta` lane checks this before building and stops if they disagree.
+
 If the Mac has a simulator for the newest iOS, a quick launch check is worth
 it before uploading a new app: `flutter run -d <sim>`. If Flutter prints
 "has not been migrated to the UIScene lifecycle", the app will not open.
@@ -127,7 +137,10 @@ Run the fastlane line in the background. On success the log has
 
 Common failures:
 
-- *multibyte char / US-ASCII*: the UTF-8 env vars were missing.
+- *multibyte char / US-ASCII*: the UTF-8 env vars were missing (lane files
+  written from 1.2.0 start with `# encoding: utf-8`, older ones need the env).
+- *ITMS-91064 risk* from `ici_privacy_check`: see "Privacy manifest tracking
+  keys" in step 3.
 - *Could not find lane*: run from the Flutter root, the lane is `ios ici_beta`.
 - Release build crashes or refuses to start on test ad ids (some deliveries
   guard this): ask the user; for internal QA pass
