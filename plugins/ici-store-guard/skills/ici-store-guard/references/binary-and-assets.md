@@ -22,7 +22,12 @@ mechanical upload blocker. Mark each PASS / FLAG / BLOCK / UNKNOWN with evidence
    required-reason APIs (UserDefaults, file timestamp, disk space, system boot time)
    and confirm each category is declared somewhere. With Flutter SPM, SDK code is
    statically merged into `Runner`, so judge coverage in aggregate, not per stub.
-   `NSPrivacyTracking` must be true if the app requests ATT.
+   App manifest tracking keys must agree (ITMS-91064, upload becomes Invalid Binary):
+   `NSPrivacyTrackingDomains` empty → `NSPrivacyTracking` **false**; non-empty → true.
+   Requesting ATT or linking AdMob does NOT by itself mean the app manifest needs
+   `true`: the ad SDKs declare their own tracking domains in their own manifests.
+   `true` with an empty domain list was rejected for Tidyland, Flockle and Embergeist
+   (2026-12). Never "fix" a `false` + empty manifest to `true`.
 4. **Entitlements** — `codesign -d --entitlements :- Payload/*.app`: `get-task-allow`
    false, no `aps-environment` without push code, no Apple-gated entitlements unused.
    Provisioning profile type (App Store) and expiry (`security cms -D -i embedded.mobileprovision`).

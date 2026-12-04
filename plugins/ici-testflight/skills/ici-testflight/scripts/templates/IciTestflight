@@ -1,8 +1,12 @@
+# encoding: utf-8
 # ici-testflight tarafından üretildi; elle değiştirme, yeniden üretilir.
 # ICI TECH TEKNOLOJI ANONIM SIRKETI (Team __TEAM_ID__) hesabına TestFlight yüklemesi.
 #   fastlane ios ici_beta                      # build no = TestFlight'taki son + 1
 #   fastlane ios ici_beta build_number:7
 # Ek flutter argümanı: ICI_FLUTTER_BUILD_ARGS="--dart-define=X=Y" fastlane ios ici_beta
+
+require "json"
+require "shellwords"
 
 ICI_ASC_KEY  = ENV['ICI_ASC_KEY_PATH'] || "__ASC_KEY_PATH__"
 ICI_APP_ID   = "__BUNDLE_ID__"
@@ -21,8 +25,27 @@ platform :ios do
     end
   end
 
+  # ITMS-91064: Apple, NSPrivacyTracking ile NSPrivacyTrackingDomains tutarsızsa build'i
+  # "Invalid Binary" yapar (Tidyland, Flockle, Embergeist 2026-12). Kural: alan adı listesi
+  # boşsa NSPrivacyTracking false, doluysa true. Reklam/ATT olması tek başına true demek değil;
+  # takip alan adlarını reklam SDK'larının kendi manifestleri bildirir.
+  private_lane :ici_privacy_check do
+    Dir.glob("../ios/**/PrivacyInfo.xcprivacy").reject { |p| p =~ %r{/(Pods|\.symlinks|build)/} }.each do |path|
+      json = sh("plutil -convert json -o - #{path.shellescape}", log: false)
+      m = JSON.parse(json)
+      tracking = m["NSPrivacyTracking"] == true
+      domains = Array(m["NSPrivacyTrackingDomains"])
+      if tracking != !domains.empty?
+        UI.user_error!("ITMS-91064 riski: #{path} içinde NSPrivacyTracking=#{tracking}, " \
+                       "NSPrivacyTrackingDomains #{domains.size} öğe. Alan adı yoksa NSPrivacyTracking false olmalı " \
+                       "(plutil -replace NSPrivacyTracking -bool NO #{path}).")
+      end
+    end
+  end
+
   desc "ICI TECH: build + TestFlight yüklemesi"
   lane :ici_beta do |options|
+    ici_privacy_check
     n = ici_next_build_number(options)
     UI.message("Build number: #{n}")
     flavor_args = ICI_FLAVOR.empty? ? "" : "--flavor #{ICI_FLAVOR} -t lib/main_#{ICI_FLAVOR}.dart"

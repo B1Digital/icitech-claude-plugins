@@ -632,10 +632,16 @@ class Scan:
                 self.add("IOS-PRIVACY-MANIFEST-NOT-IN-TARGET", "ios", "IMPORTANT", ["ITMS-91053"],
                          "PrivacyInfo.xcprivacy exists but is not in the Xcode project, so it never reaches the bundle",
                          [rel(manifests[0], self.dir)])
-            if (self.cat["ads"] or self.cat["tracking"]) and not re.search(r"<key>NSPrivacyTracking</key>\s*<true/>", mtext):
-                self.add("IOS-PRIVACY-MANIFEST-TRACKING", "ios", "IMPORTANT", ["Apple 5.1.2", "App Privacy label"],
-                         "Ad or attribution SDK linked but the app manifest does not set NSPrivacyTracking true",
-                         [rel(manifests[0], self.dir)] + self.cat["ads"] + self.cat["tracking"])
+            # icitech override (ITMS-91064): tracking flag must agree with the domain list.
+            # true + empty list = Invalid Binary; ad SDKs declare their own domains.
+            tracking_true = bool(re.search(r"<key>NSPrivacyTracking</key>\s*<true\s*/>", mtext))
+            dm = re.search(r"<key>NSPrivacyTrackingDomains</key>\s*<array>(.*?)</array>", mtext, re.S)
+            has_domains = bool(dm and re.search(r"<string>\s*\S", dm.group(1)))
+            if tracking_true != has_domains:
+                self.add("IOS-PRIVACY-MANIFEST-TRACKING", "ios", "CRITICAL", ["ITMS-91064"],
+                         "NSPrivacyTracking and NSPrivacyTrackingDomains disagree; App Store Connect marks the build Invalid Binary. "
+                         "Empty domain list needs NSPrivacyTracking false, a non-empty list needs true",
+                         [rel(manifests[0], self.dir) + f": NSPrivacyTracking={'true' if tracking_true else 'false'}, domains={'set' if has_domains else 'empty'}"])
 
         if self.cat["ads"] or self.cat["tracking"]:
             att_call = self.grep(r"requestTrackingAuthorization|Permission\.appTrackingTransparency|requestTrackingPermission", CODE_EXT)
